@@ -14,7 +14,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge
 
 from model import twin
-from scenarios import (CTRL, CTRL_LOAD_X0, CTRL_RUN, CTRL_SOFT_RESET, CTRL_STEP, COMMIT, DIST0,
+from scenarios import (CTRL, CTRL_COMMIT_PENDING, CTRL_LOAD_X0, CTRL_RUN, CTRL_SOFT_RESET, CTRL_STEP, COMMIT, DIST0,
                        ID, ID_VALUE, K0, SCENARIOS, STATUS, ST_CLAMP, ST_OVERRUN, TICK_COUNT,
                        UFF0, UMAX, UMIN, X00, XREF0, build_setup, bus_read, bus_write,
                        read_state, read_u, run_scenario, setup_scenario, step_tick, to_ints,
@@ -160,6 +160,36 @@ async def shadow_update_atomic(dut):
 
 
 @cocotb.test()
+async def commit_pending(dut):
+    """CTRL bit4 (COMMIT_PENDING, read-only) is 1 from a COMMIT write until the tick boundary
+    that copies shadow -> active; plain shadow writes and SOFT_RESET do not change it."""
+    p, f, c = build_setup()
+    await _start(dut)                                    # hard reset: nothing pending
+    assert await bus_read(dut, CTRL) == 0
+    for a in (K0, XREF0, UFF0, UMIN, UMAX):              # shadow writes alone: not pending
+        await bus_write(dut, a, await bus_read(dut, a))
+    assert await bus_read(dut, CTRL) == 0
+    await bus_write(dut, COMMIT, 1)
+    assert await bus_read(dut, CTRL) == CTRL_COMMIT_PENDING
+    await bus_write(dut, CTRL, CTRL_COMMIT_PENDING)       # read-only: writing it changes nothing
+    await bus_write(dut, K0, c.K[0][0])
+    assert await bus_read(dut, CTRL) == CTRL_COMMIT_PENDING
+    await bus_write(dut, CTRL, CTRL_SOFT_RESET)          # a pending COMMIT survives soft reset
+    assert await bus_read(dut, CTRL) == CTRL_COMMIT_PENDING
+    await bus_write(dut, CTRL, CTRL_STEP)
+    await wait_tick(dut)
+    assert await bus_read(dut, CTRL) == 0, "still pending after the tick boundary"
+    # a COMMIT written while a tick runs stays pending until the next tick boundary
+    await bus_write(dut, CTRL, CTRL_STEP)
+    await bus_write(dut, COMMIT, 1)
+    await wait_tick(dut)
+    assert await bus_read(dut, CTRL) == CTRL_COMMIT_PENDING
+    await bus_write(dut, CTRL, CTRL_STEP)
+    await wait_tick(dut)
+    assert await bus_read(dut, CTRL) == 0
+
+
+@cocotb.test()
 async def status_w1c(dut):
     p, f, c = build_setup()
     await _start(dut)
@@ -294,7 +324,7 @@ def test_scenarios_fit_and_clamp(W):
 SRC = ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v", "rtl/plant_linear.v",
        "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v"]
 SCENARIO_TESTS = [f"scenario_bit_exact/scenario={n}" for n in SCENARIOS]
-ALL_BUT_RATE = ["id_and_defaults", "shadow_update_atomic", "status_w1c",
+ALL_BUT_RATE = ["id_and_defaults", "shadow_update_atomic", "commit_pending", "status_w1c",
                 "load_x0_and_soft_reset"] + SCENARIO_TESTS
 
 

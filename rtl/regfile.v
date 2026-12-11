@@ -15,7 +15,9 @@
 // d_flat (used by the plant for that tick only) and the armed values clear to 0, unless a
 // DIST write lands on that same edge (then it stays armed for the next tick).
 //
-// CTRL: bit0 RUN (level), bit1 STEP, bit2 SOFT_RESET, bit3 LOAD_X0. STEP and LOAD_X0 are
+// CTRL: bit0 RUN (level), bit1 STEP, bit2 SOFT_RESET, bit3 LOAD_X0, bit4 COMMIT_PENDING
+// (read-only: 1 from a COMMIT write until the tick_start that copies shadow -> active; the
+// host polls it before writing shadow registers again). STEP and LOAD_X0 are
 // requests that stay set (and read back 1) until the sequencer consumes them: STEP on the
 // next tick_start (any tick consumes a pending STEP), LOAD_X0 on load_ack. SOFT_RESET reads
 // 0: writing it clears STATUS, TICK_COUNT, armed DIST and older STEP/LOAD_X0 requests on the
@@ -193,7 +195,7 @@ module regfile #(
     reg [31:0] rd;
     always @* begin
         rd = 32'd0;
-        if (addr == A_CTRL)        rd = {28'd0, load_r, 1'b0, step_r, run_r};
+        if (addr == A_CTRL)        rd = {27'd0, commit_r, load_r, 1'b0, step_r, run_r};
         else if (addr == A_STATUS) rd = {27'd0, status};
         else if (addr == A_TICK)   rd = tick_count;
         else if (addr == A_ID)     rd = ID_VALUE;

@@ -17,7 +17,7 @@ it directly (`sim/scenarios.py`: `bus_write`, `bus_read`); on the board a UART b
 
 | Addr | Name | Access | Reset | Format (W=18 build) | Notes |
 |---|---|---|---|---|---|
-| 0x00 | CTRL | RW | 0 | bits | bit0 RUN, bit1 STEP (self-clearing, one tick), bit2 SOFT_RESET (self-clearing), bit3 LOAD_X0 (self-clearing) |
+| 0x00 | CTRL | RW | 0 | bits | bit0 RUN, bit1 STEP (self-clearing, one tick), bit2 SOFT_RESET (self-clearing), bit3 LOAD_X0 (self-clearing), bit4 COMMIT_PENDING (read-only) |
 | 0x01 | STATUS | R/W1C | 0 | bits | sticky: bit0 err sat, bit1 out sat, bit2 clamp, bit3 plant sat, bit4 overrun |
 | 0x02 | TICK_COUNT | R | 0 | unsigned 32 | ticks since reset / soft reset (wraps) |
 | 0x03 | ID | R | `0x4C515201` | — | "LQR", version 1 |
@@ -26,7 +26,7 @@ it directly (`sim/scenarios.py`: `bus_write`, `bus_read`); on the board a UART b
 | 0x26–0x27 | UFF[0..1] | RW | `LQR_UFF` (m·g/2) | Q18.16 (W, FU) | shadowed; controller feed-forward thrust, N |
 | 0x28 / 0x29 | UMIN / UMAX | RW | `LQR_UMIN` (0) / `LQR_UMAX` (F_max) | Q18.16 (W, FU) | shadowed; thrust clamp, N |
 | 0x2A–0x2B | DIST[0..1] | RW | 0 | Q18.16 (W, FU) | thrust disturbance, N; applied for exactly one tick, then cleared |
-| 0x2C | COMMIT | W | — | — | any write copies shadow → active at the next tick boundary |
+| 0x2C | COMMIT | W | — | — | any write copies shadow → active at the next tick boundary (CTRL.COMMIT_PENDING = 1 until then) |
 | 0x30–0x35 | X0[0..5] | RW | 0 | Q32.27 (WP, FP) | plant initial state, loaded by CTRL.LOAD_X0 |
 | 0x38–0x3D | X[0..5] | R | 0 | Q32.27 (WP, FP) | plant state |
 | 0x3E–0x3F | U[0..1] | R | 0 | Q18.16 (W, FU) | last thrusts (controller output after the clamp), N |
@@ -74,10 +74,26 @@ same write still apply, so `CTRL = SOFT_RESET | LOAD_X0` restarts from X0. Confi
 (K, XREF, UFF, UMIN, UMAX shadow and active values, a pending COMMIT, X0) is kept. The hard
 reset input `rst` restores every register to its reset value.
 
+COMMIT_PENDING (bit4) is read-only (written values are ignored); see Shadowing.
+
+Every CTRL write sets RUN to bit0 of the written value. While running, OR in RUN when
+requesting the other actions (`CTRL = RUN | STEP`, `RUN | LOAD_X0`, `RUN | SOFT_RESET`);
+writing STEP, LOAD_X0 or SOFT_RESET alone stops RUN mode.
+
 **Shadowing.** K, XREF, UFF, UMIN, UMAX writes go to shadow registers; reads return the shadow
-value. A COMMIT write marks them pending; at the next tick boundary (before the controller
-samples them) all are copied to the active registers in one cycle, so a tick never sees a
-half-written set. A COMMIT that lands after a tick has started applies from the next tick.
+value. A COMMIT write marks them pending and sets CTRL.COMMIT_PENDING (bit4); at the next tick
+boundary (before the controller samples them) all are copied to the active registers in one
+cycle and COMMIT_PENDING returns to 0. A COMMIT that lands after a tick has started applies
+from the next tick. The copy takes whatever the shadow registers hold at that boundary, so:
+after writing COMMIT, poll CTRL until bit4 reads 0 before writing any shadow register again.
+A shadow write while bit4 = 1 can reach the next tick together with the rest of the set, so
+that tick may use a mix of the committed set and the newer writes. Plain shadow writes do not
+set bit4. Following this protocol, each tick uses one complete committed set.
+
+**Reading X in RUN mode.** The six X registers are read one bus cycle each and the plant state
+changes at every tick, so a multi-register read in RUN mode can span two ticks (some words
+from one tick, some from the next). For a consistent snapshot, stop RUN and use STEP, or read
+TICK_COUNT before and after the X reads and repeat them if it changed.
 
 **DIST.** Writing DIST[i] arms it. At the next tick boundary both armed values are used for
 that tick's plant input `u − u_hover + d`, then read back 0 (twin: `dist[tick]`). A DIST
