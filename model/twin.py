@@ -49,6 +49,19 @@ def make_consts(fmt: Formats, Ad, Bd, K, p) -> Consts:
     )
 
 
+def _ints(v, n: int, width: int, what: str) -> list:
+    """Coerce a length-n vector to Python ints (numpy int64 would wrap) and check it fits
+    `width` signed bits."""
+    out = [int(x) for x in v]
+    if len(out) != n:
+        raise ValueError(f"{what} has {len(out)} elements, expected {n}")
+    lo, hi = -(1 << (width - 1)), (1 << (width - 1)) - 1
+    for i, x in enumerate(out):
+        if not lo <= x <= hi:
+            raise ValueError(f"{what}[{i}] = {x} does not fit {width} bits")
+    return out
+
+
 def ctrl_step(x_c: list, x_ref: list, c: Consts, f: Formats) -> tuple:
     """One controller evaluation. Returns (u, sat_flags).
 
@@ -59,11 +72,14 @@ def ctrl_step(x_c: list, x_ref: list, c: Consts, f: Formats) -> tuple:
         v_r   = sat_W(round_shift(acc_r, FK+FS-FU))          # frac FU
         u_r   = clamp(sat_W(u_ff_r - v_r), u_min, u_max)
 
+    Inputs are coerced to Python ints and must fit W bits (ValueError otherwise).
     round_shift uses f.mode ("nearest": add 2^(s-1) then arithmetic shift;
     "trunc": arithmetic shift). Flags: bit0 any e_i saturated, bit1 any v_r or
     u_ff_r - v_r saturated, bit2 any u_r clamped.
     """
     W = f.W
+    x_c = _ints(x_c, 6, W, "x_c")
+    x_ref = _ints(x_ref, 6, W, "x_ref")
     flags = 0
     e = []
     for xi, ri in zip(x_c, x_ref):
@@ -96,8 +112,12 @@ def plant_step(x_p: list, u: list, d: list, c: Consts, f: Formats) -> tuple:
 
     u, u_hover and d are thrust-format (W, FU) words; u_hover is the physical
     hover thrust, not the controller's tunable u_ff. sat is True if any state
-    saturated.
+    saturated. Inputs are coerced to Python ints; x_p must fit WP bits and u, d
+    W bits (ValueError otherwise).
     """
+    x_p = _ints(x_p, 6, f.WP, "x_p")
+    u = _ints(u, 2, f.W, "u")
+    d = _ints(d, 2, f.W, "d")
     sh = f.FA + f.FP - f.FB - f.FU
     du = [u[j] - c.u_hover[j] + d[j] for j in range(2)]
     if any(saturate(v, f.WP)[1] for v in du):
@@ -113,7 +133,10 @@ def plant_step(x_p: list, u: list, d: list, c: Consts, f: Formats) -> tuple:
 
 
 def plant_to_ctrl(x_p: list, f: Formats) -> list:
-    """Plant state (WP, FP) -> controller state (W, FS): x_c_i = sat_W(round_shift(x_p_i, FP-FS))."""
+    """Plant state (WP, FP) -> controller state (W, FS): x_c_i = sat_W(round_shift(x_p_i, FP-FS)).
+
+    x_p is coerced to Python ints and must fit WP bits (ValueError otherwise)."""
+    x_p = _ints(x_p, 6, f.WP, "x_p")
     return [saturate(round_shift(v, f.FP - f.FS, f.mode), f.W)[0] for v in x_p]
 
 
