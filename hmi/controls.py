@@ -233,6 +233,11 @@ class ControlPanel(QWidget):
         form.addRow(exp)
         return g
 
+    def add_section(self, w):
+        """Insert a group box below the built-in ones (above the message line)."""
+        lay = self.layout()
+        lay.insertWidget(lay.indexOf(self.msg), w)
+
     # ----------------------------------------------------------------- slots
     def show_formats(self, f: formats.Formats, K_words):
         kmax = max(abs(v) for row in K_words for v in row)

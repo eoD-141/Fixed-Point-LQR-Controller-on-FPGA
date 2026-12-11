@@ -6,7 +6,7 @@ A fixed-point LQR controller for a planar quadrotor, written in Verilog-2001 for
 
 ## Status
 
-Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests. The Quartus project is written but has not been compiled yet, so there are no synthesis or timing results. Plan 2 of 4 (HMI live mode): a desktop HMI (`python -m hmi`) flies the drone on the bit-exact twin with click-to-set targets, kicks, Q/R retuning (formats follow the gains), word-length and rounding selectors and CSV export; see [docs/hmi.md](docs/hmi.md). The HMI's RTL replay mode, the nonlinear plant and the fixed-point word-length study come in later plans.
+Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests. The Quartus project is written but has not been compiled yet, so there are no synthesis or timing results. Plan 2 of 4 (HMI live mode): a desktop HMI (`python -m hmi`) flies the drone on the bit-exact twin with click-to-set targets, kicks, Q/R retuning (formats follow the gains), word-length and rounding selectors and CSV export; see [docs/hmi.md](docs/hmi.md). Plan 3 of 4 (HMI RTL mode): *Run in RTL* replays the recent flight through the Verilog with cocotb, overlays the RTL traces and checks them tick by tick against the twin. The nonlinear plant and the fixed-point word-length study come in Plan 4.
 
 ## Layout
 
@@ -21,7 +21,7 @@ Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip line
 | `matlab/` | MATLAB reference scripts |
 | `hmi/` | Desktop HMI (PySide6 + pyqtgraph): engine on the twin, drone view, plots, controls |
 
-Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), implementation plans [1](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md) and [2](docs/superpowers/plans/2026-12-11-hmi-live-mode.md), [HMI guide](docs/hmi.md), [register map](docs/register_map.md).
+Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), implementation plans [1](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md), [2](docs/superpowers/plans/2026-12-11-hmi-live-mode.md) and [3](docs/superpowers/plans/2026-12-11-hmi-rtl-mode.md), [HMI guide](docs/hmi.md), [register map](docs/register_map.md).
 
 ## Setup (WSL, Ubuntu)
 
