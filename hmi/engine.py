@@ -96,8 +96,9 @@ class History:
     def __len__(self):
         return min(self._n, self.size)
 
-    def arrays(self) -> dict:
-        n = len(self)
+    def arrays(self, last: int = None) -> dict:
+        """Ordered copies of the buffer (oldest first); only the newest `last` rows if given."""
+        n = len(self) if last is None else min(len(self), int(last))
         start = self._n - n
         idx = (np.arange(start, self._n) % self.size)
         out = {k: b[idx] for k, b in self._buf.items()}

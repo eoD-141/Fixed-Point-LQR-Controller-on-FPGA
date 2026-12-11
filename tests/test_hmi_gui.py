@@ -31,6 +31,9 @@ def test_drone_view_click_emits_target(app):
     v.target_clicked.connect(lambda a, b: got.append((a, b)))
     sp = v.getPlotItem().vb.mapViewToScene(QPointF(0.5, 1.0))
     wp = v.mapFromScene(sp)
+    QTest.mouseClick(v.viewport(), Qt.RightButton, Qt.NoModifier, QPoint(wp.x(), wp.y()))
+    app.processEvents()
+    assert got == []                               # right click does not move the target
     QTest.mouseClick(v.viewport(), Qt.LeftButton, Qt.NoModifier, QPoint(wp.x(), wp.y()))
     app.processEvents()
     assert len(got) == 1
@@ -60,8 +63,15 @@ def test_plots_accept_history(app):
     e.step(12000)
     p.update_plots(e.history.arrays())
     t = p.c["px"].xData
-    assert t[-1] - t[0] == pytest.approx(10.0, abs=0.002)
+    assert 9.99 <= t[-1] - t[0] <= 10.0 + 1e-9 and len(t) <= 2 * 2500
     p.set_overlay(None)
+    assert "RTL" not in [lab.text for _, lab in p.p_pos.legend.items]
+    a = e.history.arrays(last=100)
+    assert len(a["t"]) == 100 and a["t"][-1] == pytest.approx(13.499)
+    p.set_overlay(a)
+    assert "RTL" in [lab.text for _, lab in p.p_pos.legend.items]
+    p.set_overlay(None)
+    assert "RTL" not in [lab.text for _, lab in p.p_pos.legend.items]
 
 
 def test_slider_mapping_log(app):
@@ -80,8 +90,11 @@ def test_control_panel_signals(app):
     c.tuning_changed.connect(lambda t: got.setdefault("tune", t))
     c.word_length_changed.connect(lambda w: got.setdefault("W", w))
     c.kick_buttons["Push right"].click()
-    assert got["kick"] == pytest.approx((-0.1, 0.1))
-    c.sliders["r"].setValue(150)
+    assert got["kick"] == pytest.approx((-0.2, 0.2))
+    for v in (110, 130, 150):                      # keyboard steps: debounced to one retune
+        c.sliders["r"].setValue(v)
+    assert "tune" not in got
+    QTest.qWait(400)
     assert got["tune"] == Tuning(r=pytest.approx(10.0))
     c.W.setValue(12)
     assert got["W"] == 12

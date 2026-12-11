@@ -5,6 +5,7 @@ import pyqtgraph as pg
 C = {"px": (90, 160, 255), "pz": (80, 220, 120), "th": (255, 200, 60),
      "F1": (90, 160, 255), "F2": (255, 120, 90), "rtl": (230, 80, 230)}
 ERR_FLOOR = 1e-9            # log axis: errors below this are drawn at the floor
+MAX_POINTS = 2500           # per curve per frame (stride decimation keeps frames fast)
 
 
 def _dash(c):
@@ -30,13 +31,13 @@ class LivePlots(pg.GraphicsLayoutWidget):
         self.p_err.setLabel("bottom", "time", units="s")
         self.p_err.setLogMode(y=True)
         self.c = {
-            "px": self.p_pos.plot(pen=pg.mkPen(C["px"], width=2), name="px"),
-            "pz": self.p_pos.plot(pen=pg.mkPen(C["pz"], width=2), name="pz"),
+            "px": self.p_pos.plot(pen=pg.mkPen(C["px"], width=1), name="px"),
+            "pz": self.p_pos.plot(pen=pg.mkPen(C["pz"], width=1), name="pz"),
             "px_ref": self.p_pos.plot(pen=_dash(C["px"]), name="px ref"),
             "pz_ref": self.p_pos.plot(pen=_dash(C["pz"]), name="pz ref"),
-            "th": self.p_ang.plot(pen=pg.mkPen(C["th"], width=2), name="θ"),
-            "F1": self.p_thr.plot(pen=pg.mkPen(C["F1"], width=2), name="F1"),
-            "F2": self.p_thr.plot(pen=pg.mkPen(C["F2"], width=2), name="F2"),
+            "th": self.p_ang.plot(pen=pg.mkPen(C["th"], width=1), name="θ"),
+            "F1": self.p_thr.plot(pen=pg.mkPen(C["F1"], width=1), name="F1"),
+            "F2": self.p_thr.plot(pen=pg.mkPen(C["F2"], width=1), name="F2"),
             "ex": self.p_err.plot(pen=pg.mkPen(C["px"], width=1), name="px"),
             "ez": self.p_err.plot(pen=pg.mkPen(C["pz"], width=1), name="pz"),
         }
@@ -45,12 +46,14 @@ class LivePlots(pg.GraphicsLayoutWidget):
         # RTL overlay (Plan 3): drawn only when set_overlay gets data
         sym = dict(pen=None, symbol="o", symbolSize=4, symbolBrush=C["rtl"], symbolPen=None)
         self.o = {
-            "px": self.p_pos.plot(name="RTL", **sym),
+            "px": self.p_pos.plot(**sym),
             "pz": self.p_pos.plot(**sym),
-            "th": self.p_ang.plot(name="RTL", **sym),
-            "F1": self.p_thr.plot(name="RTL", **sym),
+            "th": self.p_ang.plot(**sym),
+            "F1": self.p_thr.plot(**sym),
             "F2": self.p_thr.plot(**sym),
         }
+        self._legend_items = ((self.p_pos, self.o["px"]), (self.p_ang, self.o["th"]),
+                              (self.p_thr, self.o["F1"]))
         self._overlay = None
 
     def update_plots(self, a: dict, window_s: float = 10.0):
@@ -60,7 +63,8 @@ class LivePlots(pg.GraphicsLayoutWidget):
             for c in self.c.values():
                 c.setData([], [])
             return
-        sel = t >= t[-1] - window_s
+        sel = np.flatnonzero(t >= t[-1] - window_s)
+        sel = sel[::max(1, len(sel) // MAX_POINTS)]
         t = t[sel]
         x, xr, u, xf = a["x"][sel], a["x_ref"][sel], a["u"][sel], a["x_float"][sel]
         c = self.c
@@ -79,6 +83,10 @@ class LivePlots(pg.GraphicsLayoutWidget):
     def set_overlay(self, a):
         """RTL traces dict(t, x (n x 6), u (n x 2)) in physical units, or None to clear."""
         self._overlay = a
+        for plot, item in self._legend_items:
+            plot.legend.removeItem(item)
+            if a is not None:
+                plot.legend.addItem(item, "RTL")
         if a is None:
             for o in self.o.values():
                 o.setData([], [])
