@@ -107,3 +107,67 @@ def test_format_readout(app):
     c.show_formats(f, [[1, -5], [3, 2]])
     assert "gain  Q12.11" in c.fmt_label.text()
     assert c.W.value() == 12
+
+
+@pytest.fixture
+def win(app):
+    from hmi.app import MainWindow
+    w = MainWindow()
+    w.timer.stop()                       # tests drive advance() themselves
+    yield w
+    w.close()
+
+
+def test_main_window_runs(win):
+    win.advance(0.5)
+    assert win.engine.tick == 200        # capped per frame
+    win.advance(0.5)
+    win.advance(0.5)
+    assert win.engine.tick == 600
+    win.controls.run_btn.setChecked(False)
+    win.advance(0.5)
+    assert win.engine.tick == 600 and "paused" in win.status.text()
+
+
+def test_click_sets_setpoint_and_flies(win):
+    win.view.target_clicked.emit(1.0, 0.5)
+    assert [s.value() for s in win.controls.sp] == [1.0, 0.5]
+    for _ in range(40):
+        win.advance(0.1)                 # 4 s
+    x = win.engine.x_phys
+    assert abs(x[0] - 1.0) < 0.05 and abs(x[1] - 0.5) < 0.05
+
+
+def test_word_length_control_updates_readout(win):
+    win.controls.W.setValue(10)
+    win.advance(0.03)
+    assert win.engine.fmt.W == 10 and "W=10" in win.status.text()
+    assert "Q10." in win.controls.fmt_label.text()
+
+
+def test_rejected_tuning_shows_message(win):
+    win.controls.tuning_changed.emit(Tuning(q_pos=100, r=0.01))
+    assert win.engine.last_error and win.engine.last_error in win.controls.msg.text()
+    assert win.controls.tuning() == Tuning(q_pos=pytest.approx(1.0), q_ang=pytest.approx(1.0),
+                                           q_vel=pytest.approx(1.0), q_rate=pytest.approx(1.0),
+                                           r=pytest.approx(1.0))
+
+
+def test_shortcut_kick_and_nudge(win, app):
+    win.show()
+    QTest.qWaitForWindowExposed(win)
+    QTest.keyClick(win, Qt.Key_Right)
+    assert win.engine.x_ref_phys[0] == pytest.approx(0.1)
+    QTest.keyClick(win, Qt.Key_D)
+    assert win.engine._dist                # kick queued
+
+
+def test_screenshot(win, tmp_path):
+    win.view.target_clicked.emit(1.0, 0.5)
+    for _ in range(20):
+        win.advance(0.1)
+    win.controls.kick_buttons["Push left"].click()
+    win.advance(0.01)
+    img = win.grab()
+    assert img.save(str(tmp_path / "hmi.png"))
+    assert img.width() >= 1200 and img.height() >= 700
