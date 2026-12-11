@@ -75,7 +75,7 @@ Options: `--W`, `--modes`, `--plants` restrict the grid; `--rtl` also runs the R
 
 See [quartus/README.md](quartus/README.md). Results of the default build are in [docs/results/quartus_default.md](docs/results/quartus_default.md).
 
-`scripts/quartus_sweep.py` compiles a grid of (W, N_MAC, PLANT) configurations and collects the fit and timing summaries into `docs/results/quartus_sweep.csv`; run it on the machine with Quartus (see [docs/results/quartus_sweep.md](docs/results/quartus_sweep.md)). `--dry-run` only prepares the directories and prints the commands.
+`scripts/quartus_sweep.py` compiles a grid of (W, N_MAC, PLANT) configurations and collects the fit and timing summaries into `docs/results/quartus_sweep.csv`; run it on the machine with Quartus (see [docs/results/quartus_sweep.md](docs/results/quartus_sweep.md)). The 48-build sweep (2026-12-11) shows the linear plant meets 50 MHz in every configuration, while the nonlinear plant (`PLANT=1`) needs `MUL_LAT=2`: it fails by 10 to 13 ns at `MUL_LAT=0`. `--dry-run` only prepares the directories and prints the commands.
 
 ## Physical parameters
 
