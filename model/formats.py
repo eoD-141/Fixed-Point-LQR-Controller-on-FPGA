@@ -17,6 +17,9 @@ the largest magnitude seen, times HEADROOM, must fit; the fraction is the
 largest one that allows that. Gains get the same headroom (host-tunable).
 Ad and Bd are fixed constants, so they get no headroom: just the largest
 fraction whose rounded value still fits.
+
+`choose(..., K=)` reruns the range analysis with the given gains, so the formats follow a
+Q/R retune (the HMI calls it on every retune; results are cached per K).
 """
 import functools
 import math
@@ -90,10 +93,17 @@ def default_model():
     return Ad, Bd, K
 
 
-@functools.lru_cache(maxsize=1)
-def _range_maxima() -> tuple:
+def _k_key(K):
+    """Hashable cache key for a gain matrix (None = default gains)."""
+    return None if K is None else tuple(float(v) for v in np.ravel(K))
+
+
+@functools.lru_cache(maxsize=64)
+def _range_maxima(k_key=None) -> tuple:
     p = params.PARAMS
     Ad, Bd, K = default_model()
+    if k_key is not None:
+        K = np.asarray(k_key, float).reshape(2, 6)
     u_ff = p["m"] * p["g"] / 2
     state = thrust = 0.0
     for sc in RANGE_SCENARIOS.values():
@@ -115,9 +125,10 @@ def _range_maxima() -> tuple:
             ("Bd", float(np.abs(Bd).max())))
 
 
-def range_maxima() -> dict:
-    """Largest magnitude per signal class over RANGE_SCENARIOS (no headroom applied)."""
-    return dict(_range_maxima())
+def range_maxima(K=None) -> dict:
+    """Largest magnitude per signal class over RANGE_SCENARIOS (no headroom applied), for the
+    closed loop with gains K (default: the default Q/R gains)."""
+    return dict(_range_maxima(_k_key(K)))
 
 
 def _frac_signal(maxabs: float, total: int) -> int:
@@ -140,8 +151,11 @@ def _largest_frac(fits, total: int) -> int:
     return F
 
 
-def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
+def choose(W: int, WP: int = 32, mode: str = "nearest", K=None) -> Formats:
     """Pick fraction bits for word length W (8..24) and plant width WP (W+2..32).
+
+    K (2x6, optional): the gains the controller will use. The range analysis is run with them,
+    so the gain (and state/thrust) formats follow a Q/R retune. None means the default gains.
 
     Guarantees: all fractions >= 0, FP >= FS (plant_to_ctrl shifts right),
     FK + FS >= FU (controller output shifts right) and FB + FU <= FA + FP
@@ -154,7 +168,7 @@ def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
         raise ValueError(f"WP must be in W+2..{WP_MAX} = {W + 2}..{WP_MAX}, got {WP}")
     if mode not in ("nearest", "trunc"):
         raise ValueError(f"unknown rounding mode {mode!r}")
-    m = range_maxima()
+    m = range_maxima(K)
     FS = _frac_signal(m["state"], W)
     FK = _frac_signal(m["gain"], W)
     FU = _frac_signal(m["thrust"], W)
