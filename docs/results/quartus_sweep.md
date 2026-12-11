@@ -18,7 +18,7 @@ Each configuration is built in `build/quartus_sweep/W<W>_N<N_MAC>_M<MUL_LAT>_P<P
 For `--plant 1` use `--mul-lat 0 2`, e.g. `python scripts\quartus_sweep.py --W 18 --nmac 2 --plant 1 --mul-lat 0 2`. At `MUL_LAT=0` the nonlinear plant's multiply-round-add-saturate steps (`rtl/plant_nonlinear.v`) are single-cycle combinational paths, a timing risk; the measurements below confirm it: no `PLANT=1` point passes at `MUL_LAT=0`, and every one passes at `MUL_LAT=2`.
 
 ## What to look at
-- `PLANT=1` (nonlinear plant): the likely critical paths are the plant_nonlinear 2WP+3-bit pre-saturation path and the CORDIC barrel shifter. Check these in the Timing Analyzer path report when setup slack is negative at `PLANT=1`; if so, `--mul-lat 2` is the first fallback (see `quartus/README.md`).
+- `PLANT=1` (nonlinear plant): before the sweep, the expected critical paths were the plant_nonlinear 2WP+3-bit pre-saturation path and the CORDIC barrel shifter. The sweep measured the first (see Findings: `dvz_r` -> `xn0_r`); the CORDIC is not on the worst path. Build `PLANT=1` with `--mul-lat 2`.
 - `N_MAC=12` exercises the new adder tree (Task 3); compare its slack and logic-element count with `N_MAC=2`.
 - Slack is in ns; the worst value over all corners/clocks is in `worst_setup_slack`, every value in `setup_slack_by_clock_corner`. The README criterion is the Slow 1200mV 85C model setup slack for the 50 MHz clock >= 0.
 
