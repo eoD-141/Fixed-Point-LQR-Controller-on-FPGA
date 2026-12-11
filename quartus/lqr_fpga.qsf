@@ -33,6 +33,8 @@ set_global_assignment -name VERILOG_FILE ../rtl/regfile.v
 set_global_assignment -name VERILOG_FILE ../rtl/tick_gen.v
 set_global_assignment -name VERILOG_FILE ../rtl/lqr_core.v
 set_global_assignment -name VERILOG_FILE ../rtl/plant_linear.v
+set_global_assignment -name VERILOG_FILE ../rtl/plant_nonlinear.v
+set_global_assignment -name VERILOG_FILE ../rtl/cordic_sincos.v
 set_global_assignment -name VERILOG_FILE ../rtl/fxp_mul.v
 set_global_assignment -name VERILOG_FILE ../rtl/fxp_round_sat.v
 set_global_assignment -name VERILOG_FILE ../rtl/hex7seg.v

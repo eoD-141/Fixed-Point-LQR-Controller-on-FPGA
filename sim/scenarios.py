@@ -130,24 +130,25 @@ async def setup_scenario(dut, x0, x_ref):
 def build_setup():
     """(params, Formats, Consts) of the build under test, from env LQR_PARAMS (set by
     conftest.build_and_test) and the per-W default.json next to the generated header."""
-    from conftest import gen_dir
+    from conftest import gen_default_json_dir
     p = json.loads(os.environ["LQR_PARAMS"])
-    data = json.loads((gen_dir(p["W"]) / "default.json").read_text())
+    data = json.loads((gen_default_json_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
-                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"])
+                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"],
+                pmode=fm.get("pmode", "nearest"))
     c = twin.Consts(K=data["K"], Ad=data["Ad"], Bd=data["Bd"], u_ff=data["u_ff"],
                     u_hover=data["u_hover"], u_min=data["u_min"], u_max=data["u_max"])
     return p, f, c
 
 
-async def run_scenario(dut, name, f=None):
+async def run_scenario(dut, name, f=None, scenarios=None):
     """Run scenario `name` with STEP ticks (f defaults to the build's formats); returns per-tick trace dict(x, u, status,
     tick_count) where x[k] is the plant state after tick k, u[k] and status[k] that tick's
     thrusts and flags (STATUS is cleared after every tick)."""
     if f is None:
         f = build_setup()[1]
-    x0, xr, n, dist = to_ints(SCENARIOS[name], f)
+    x0, xr, n, dist = to_ints((scenarios or SCENARIOS)[name], f)
     await setup_scenario(dut, x0, xr)
     tr = {"x": [], "u": [], "status": []}
     for k in range(n):
@@ -159,4 +160,3 @@ async def run_scenario(dut, name, f=None):
         tr["status"].append(st)
     tr["tick_count"] = await bus_read(dut, TICK_COUNT)
     return tr
-

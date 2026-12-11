@@ -29,4 +29,4 @@ jobs:
       - name: Model, HMI, RTL and cocotb tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests sim -v
+        run: python -m pytest tests sim -v -n auto

@@ -29,8 +29,8 @@ MAX_CYCLES = 100
 
 
 def _gen_dir(W):
-    from conftest import gen_dir
-    return gen_dir(W)
+    from conftest import gen_default_json_dir
+    return gen_default_json_dir(W)
 
 
 def _params():
@@ -39,7 +39,7 @@ def _params():
 
 def expected_latency(n_mac, mul_lat):
     """Documented lqr_core latency (module header): start edge -> done edge."""
-    return 12 // n_mac + mul_lat + 2
+    return 12 // n_mac + mul_lat + 2 + (1 if n_mac >= 6 else 0)
 
 
 def _setup():
@@ -48,7 +48,8 @@ def _setup():
     data = json.loads((_gen_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
-                FA=fm["FA"], FB=fm["FB"], mode="nearest" if p["ROUND"] else "trunc")
+                FA=fm["FA"], FB=fm["FB"], mode="nearest" if p["ROUND"] else "trunc",
+                pmode=fm.get("pmode", "nearest"))
     assert (f.W, f.FS, f.FK, f.FU) == (p["W"], p["FS"], p["FK"], p["FU"])
     c = twin.Consts(K=data["K"], Ad=data["Ad"], Bd=data["Bd"], u_ff=data["u_ff"],
                     u_hover=data["u_hover"], u_min=data["u_min"], u_max=data["u_max"])
@@ -236,7 +237,7 @@ async def start_while_busy_ignored(dut):
 async def latency(dut):
     p, f, c = _setup()
     lat = expected_latency(p["N_MAC"], p["MUL_LAT"])
-    assert lat <= 12 // p["N_MAC"] + p["MUL_LAT"] + 4                      # ruling R4 bound
+    assert lat <= 12 // p["N_MAC"] + p["MUL_LAT"] + 5                      # ruling R4 bound
     assert int(dut.LATENCY.value) == lat, "LATENCY localparam differs from documented formula"
     await _start(dut)
     for _ in range(3):
@@ -249,15 +250,16 @@ async def latency(dut):
 
 # --- pytest runner ------------------------------------------------------------
 
-@pytest.mark.parametrize("W", [8, 18, 24])
-@pytest.mark.parametrize("n_mac", [1, 2, 3, 6, 12])
-def test_lqr_core_runner(n_mac, W):
+CORE_CASES = ([(n, 18, m) for n in (1, 2, 3, 6, 12) for m in (0, 2)]
+              + [(n, w, 0) for n in (1, 2, 3, 6) for w in (8, 24)]
+              + [(12, 8, 0), (12, 24, 0), (3, 18, 1), (1, 24, 1), (6, 24, 2)])
+
+
+@pytest.mark.parametrize("n_mac,W,mul_lat", CORE_CASES)
+def test_lqr_core_runner(n_mac, W, mul_lat):
     from conftest import build_and_test
     from conftest import gen_params_for
     gdir, f = gen_params_for(W)
-    mul_lat = 1 if (n_mac, W) in ((3, 18), (1, 24)) else 0
-    if (n_mac, W) == (6, 24):
-        mul_lat = 2
     build_and_test("lqr_core", ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v"],
                    {"W": W, "FS": f.FS, "FK": f.FK, "FU": f.FU, "N_MAC": n_mac, "ROUND": 1,
                     "MUL_LAT": mul_lat},

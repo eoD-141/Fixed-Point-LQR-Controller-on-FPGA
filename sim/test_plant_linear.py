@@ -29,8 +29,8 @@ WP = 32
 
 
 def _gen_dir(W):
-    from conftest import gen_dir
-    return gen_dir(W)
+    from conftest import gen_default_json_dir
+    return gen_default_json_dir(W)
 
 
 def expected_latency(mul_lat):
@@ -43,7 +43,9 @@ def _setup():
     data = json.loads((_gen_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
-                FA=fm["FA"], FB=fm["FB"], mode="nearest" if p["ROUND"] else "trunc")
+                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"],
+                pmode="nearest" if p["ROUND"] else "trunc")
+    assert fm["pmode"] == f.pmode, "header generated for another plant rounding mode"
     assert (f.W, f.WP, f.FP, f.FA, f.FB, f.FU) == (p["W"], p["WP"], p["FP"], p["FA"], p["FB"], p["FU"])
     c = twin.Consts(K=data["K"], Ad=data["Ad"], Bd=data["Bd"], u_ff=data["u_ff"],
                     u_hover=data["u_hover"], u_min=data["u_min"], u_max=data["u_max"])
@@ -253,11 +255,12 @@ async def latency_and_handshake(dut):
 
 # --- pytest runner ------------------------------------------------------------
 
-@pytest.mark.parametrize("W,mul_lat", [(8, 0), (18, 0), (24, 0), (18, 1), (24, 2)])
-def test_plant_linear_runner(W, mul_lat):
+@pytest.mark.parametrize("W,mul_lat,pround", [(8, 0, 1), (18, 0, 1), (24, 0, 1), (18, 1, 1),
+                                               (24, 2, 1), (18, 0, 0)])
+def test_plant_linear_runner(W, mul_lat, pround):
     from conftest import build_and_test, gen_params_for
-    gdir, f = gen_params_for(W, WP)
+    gdir, f = gen_params_for(W, WP, pmode="nearest" if pround else "trunc")
     build_and_test("plant_linear", ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/plant_linear.v"],
                    {"W": W, "WP": WP, "FP": f.FP, "FA": f.FA, "FB": f.FB, "FU": f.FU,
-                    "ROUND": 1, "MUL_LAT": mul_lat},
+                    "ROUND": pround, "MUL_LAT": mul_lat},
                    "test_plant_linear", includes=[str(gdir)])

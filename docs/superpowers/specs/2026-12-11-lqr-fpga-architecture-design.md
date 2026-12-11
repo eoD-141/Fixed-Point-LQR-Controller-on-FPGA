@@ -251,6 +251,8 @@ docs/           design docs, register map, results
 7. `plant_nonlinear` with CORDIC.
 8. Fixed-point study and write-up.
 
+Status: stage 7 (`plant_nonlinear` with CORDIC) is implemented on branch `feature/nonlinear-plant-fxp-study`; the stage 8 study code is in place, results pending.
+
 ## 11. Left to the builder
 
 Physical parameters and their source, exact `Ts`, default Q/R, per-signal Q-format
