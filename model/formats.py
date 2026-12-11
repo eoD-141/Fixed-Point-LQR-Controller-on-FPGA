@@ -31,6 +31,9 @@ from model import gains, params, plant
 from model.fixed import QFormat
 
 HEADROOM = 2.0
+# A range-analysis run whose |state| exceeds this (m, rad, m/s, rad/s) is taken as divergent:
+# gains that are stable when linear can still diverge once the thrust clamp is active.
+DIVERGE_LIMIT = 100.0
 W_MIN, W_MAX = 8, 24
 # WP upper bound: X0/X are read and written through the 32-bit host bus (docs/register_map.md).
 # Lower bound W+2: plant_linear forms du = u - u_hover + d (three W-bit values) in WP bits.
@@ -117,7 +120,7 @@ def _range_maxima(k_key=None) -> tuple:
                              f"(spectral radius of Ad - Bd.K = {rho:.6f})")
     u_ff = p["m"] * p["g"] / 2
     state = thrust = 0.0
-    for sc in RANGE_SCENARIOS.values():
+    for name, sc in RANGE_SCENARIOS.items():
         n = sc["n"]
         d = np.zeros((n, 2))
         for k, dk in sc["dist"].items():
@@ -126,13 +129,14 @@ def _range_maxima(k_key=None) -> tuple:
         r = plant.simulate_float(Ad, Bd, K, np.asarray(sc["x0"], float), x_ref, n,
                                  u_ff, 0.0, p["F_max"], d=d)
         x = r["x"]
+        if not np.all(np.abs(x) <= DIVERGE_LIMIT):     # also catches NaN / inf
+            raise ValueError(f"closed loop with these gains diverges under the thrust clamp "
+                             f"(range scenario {name!r})")
         e = x[:-1] - x_ref
         v = e @ K.T                     # K.e before subtraction from u_ff
         state = max(state, np.abs(x).max(), np.abs(x_ref).max(), np.abs(e).max())
         thrust = max(thrust, np.abs(v).max(), np.abs(u_ff - v).max(), np.abs(r["u"]).max(),
                      np.abs(d).max(), u_ff, p["F_max"])
-    if not (np.isfinite(state) and np.isfinite(thrust) and state < 1e6 and thrust < 1e6):
-        raise ValueError("closed loop with these gains diverges in the range-analysis scenarios")
     return (("state", float(state)), ("thrust", float(thrust)),
             ("gain", float(np.abs(K).max())), ("Ad", float(np.abs(Ad).max())),
             ("Bd", float(np.abs(Bd).max())))

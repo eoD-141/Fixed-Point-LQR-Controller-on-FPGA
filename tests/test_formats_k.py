@@ -58,6 +58,12 @@ def test_infeasible_K_rejected(K, match):
         choose(18, K=K)
 
 
+def test_K_diverging_under_clamp():
+    K = gains.design(AD, BD, params.Q_DEFAULT * np.diag([100, 100, 1, 1, 1, 1]), params.R_DEFAULT)
+    with pytest.raises(ValueError, match="diverges under the thrust clamp"):
+        choose(18, K=K)
+
+
 def test_K_too_large_for_word_length(monkeypatch):
     m = dict(formats.range_maxima(), gain=100.0)          # 2 x 100 needs 9 bits with sign
     monkeypatch.setattr(formats, "range_maxima", lambda K=None: m)
