@@ -76,6 +76,11 @@ async def scenario_bit_exact_nl(dut, scenario):
         assert x0[2] == int(1.0 * 2 ** f.FP) and max(abs(x[2]) for x in tr["x"]) > x0[2] // 2
     if name == "nl_large_step":
         assert max(abs(x[2]) for x in tr["x"]) > n.HALF_PI, "fold path not reached"
+    if name == "nl_freefall_kick":
+        # the absolute thrust u+d really goes negative on the kick ticks, and the run recovers
+        assert min(u + d for k in range(20) for u, d in zip(exp["u"][k], dist[k])) < 0
+        peak = max(abs(v) for x in tr["x"] for v in x)
+        assert max(abs(v) for v in tr["x"][-1]) < peak, "run did not stay bounded"
     if name in ("nl_step_x", "nl_large_angle", "nl_large_step"):
         assert seen & twin.FLAG_CLAMP, f"{name} never reached the thrust clamp"
 
