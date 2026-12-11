@@ -180,10 +180,12 @@ def compare(seg: Segment, result: dict, n_expected: int = None) -> Verdict:
 
 
 def to_physical(seg: Segment, result: dict) -> dict:
-    """RTL traces in physical units for LivePlots.set_overlay (x is the state after each tick)."""
+    """RTL traces in physical units for LivePlots.set_overlay: x is the state after each tick
+    (time t), u the thrust computed in that tick (time t_u = t - Ts, as in the live history)."""
     f = seg.fmt
     n = len(result["u"])
     return {"t": (seg.start_tick + 1 + np.arange(n)) * TS,
+            "t_u": (seg.start_tick + np.arange(n)) * TS,
             "x": np.array(result["x"], float).reshape(n, 6) * 2.0 ** -f.FP,
             "u": np.array(result["u"], float).reshape(n, 2) * 2.0 ** -f.FU}
 

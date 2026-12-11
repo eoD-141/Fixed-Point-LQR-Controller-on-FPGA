@@ -100,8 +100,9 @@ class LivePlots(pg.GraphicsLayoutWidget):
             return
         step = max(1, len(a["t"]) // OVERLAY_POINTS)     # dots, so the live line stays visible
         t, x, u = a["t"][::step], a["x"][::step], a["u"][::step]
+        t_u = a.get("t_u", a["t"])[::step]
         self.o["px"].setData(t, x[:, 0])
         self.o["pz"].setData(t, x[:, 1])
         self.o["th"].setData(t, np.degrees(x[:, 2]))
-        self.o["F1"].setData(t, u[:, 0])
-        self.o["F2"].setData(t, u[:, 1])
+        self.o["F1"].setData(t_u, u[:, 0])
+        self.o["F2"].setData(t_u, u[:, 1])
