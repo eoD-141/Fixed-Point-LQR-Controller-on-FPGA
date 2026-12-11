@@ -162,7 +162,7 @@ Gains from discrete LQR (`dlqr`) on the PC: `K (2×6)`.
   disturbance input. The controller outputs absolute thrust (after the clamp), and
   the linear plant works in deviation thrust, so `u_ff = m·g/2` per rotor is
   subtracted at the plant input (Claude's call, so clamping is still modelled). Uses **wider words than the controller** (parameter; default
-  27-bit data, i.e. a cascade of multipliers, or exploit `Ad`'s sparsity), so the
+  32-bit data (raised from 27 after measurement: at 27 bits plant-only error was 63 % of controller error), i.e. a cascade of multipliers, or exploit `Ad`'s sparsity), so the
   study measures controller error, not plant error. Exact width: builder's call,
   justified by showing plant-only error is well below controller-only error.
 - `plant_nonlinear` (stage 2): forward-Euler or RK2 integration of the nonlinear
