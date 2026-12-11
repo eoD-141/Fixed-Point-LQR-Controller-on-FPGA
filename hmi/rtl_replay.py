@@ -9,8 +9,10 @@ host would and writes result.json. compare() checks the result against the twin 
                                           # "PROGRESS k n" lines and "DONE result.json"
 """
 import dataclasses
+import hashlib
 import json
 import os
+import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,6 +76,12 @@ def write_job(seg: Segment, job_dir, n_mac: int = 2, mul_lat: int = 0) -> Path:
     return job_dir
 
 
+def job_hash(job_dir) -> str:
+    """sha256 of job.json; the testbench writes it into result.json so a result can be tied
+    to the job it was run for."""
+    return hashlib.sha256((Path(job_dir) / "job.json").read_bytes()).hexdigest()
+
+
 def load_job(job_dir) -> dict:
     job = json.loads((Path(job_dir) / "job.json").read_text())
     job["events"] = {int(k): v for k, v in job["events"].items()}
@@ -91,31 +99,48 @@ def job_segment(job: dict) -> Segment:
 
 # ------------------------------------------------------------------------- running
 def run_job(job_dir, sim: str = None) -> dict:
-    """Build lqr_system for the job and run hmi/rtl_tb.py; returns result.json's contents."""
-    from cocotb_tools.runner import get_runner
+    """Build lqr_system for the job and run hmi/rtl_tb.py; returns result.json's contents.
+
+    Raises RuntimeError if the simulator is missing, the build or the cocotb test fails, or
+    the result does not belong to this job (no stale result is ever returned)."""
+    from cocotb_tools.runner import get_results, get_runner
     job_dir = Path(job_dir).resolve()
     job = load_job(job_dir)
-    W = job["formats"]["W"]
-    runner = get_runner(sim or os.getenv("SIM", "icarus"))
-    build = job_dir / "sim_build"
-    runner.build(sources=[str(ROOT / s) for s in SRC], hdl_toplevel="lqr_system",
-                 parameters={"W": W, "N_MAC": job["n_mac"], "MUL_LAT": job["mul_lat"],
-                             "DIV": 50000},
-                 includes=[str(job_dir), str(ROOT / "rtl" / "gen")], build_dir=str(build),
-                 always=True, build_args=["-g2005"], timescale=("1ns", "1ps"))
-    # the runner exports this process's sys.path as the simulator's PYTHONPATH
-    for p in (str(ROOT / "sim"), str(ROOT)):
-        if p not in sys.path:
-            sys.path.insert(0, p)
-    pypath = [str(ROOT), str(ROOT / "sim")] + ([os.environ["PYTHONPATH"]]
-                                              if os.environ.get("PYTHONPATH") else [])
-    runner.test(hdl_toplevel="lqr_system", test_module="hmi.rtl_tb", test_dir=str(job_dir),
-                build_dir=str(build), results_xml=str(build / "results.xml"),
-                extra_env={"HMI_RTL_JOB": str(job_dir), "PYTHONPATH": os.pathsep.join(pypath)})
+    sim = sim or os.getenv("SIM", "icarus")
+    if sim == "icarus" and shutil.which("iverilog") is None:
+        raise RuntimeError("Icarus Verilog (iverilog) is not installed: sudo apt install iverilog")
     res = job_dir / "result.json"
+    build = job_dir / "sim_build"
+    res.unlink(missing_ok=True)
+    shutil.rmtree(build, ignore_errors=True)
+    runner = get_runner(sim)
+    # The runner exports this process's sys.path as the simulator's PYTHONPATH; add the repo
+    # and sim/ (bus helpers) for the run only.
+    saved = list(sys.path)
+    sys.path[:0] = [str(ROOT), str(ROOT / "sim")]
+    try:
+        runner.build(sources=[str(ROOT / s) for s in SRC], hdl_toplevel="lqr_system",
+                     parameters={"W": job["formats"]["W"], "N_MAC": job["n_mac"],
+                                 "MUL_LAT": job["mul_lat"], "DIV": 50000},
+                     includes=[str(job_dir), str(ROOT / "rtl" / "gen")], build_dir=str(build),
+                     always=True, build_args=["-g2005"], timescale=("1ns", "1ps"))
+        xml = runner.test(hdl_toplevel="lqr_system", test_module="hmi.rtl_tb",
+                          test_dir=str(job_dir), build_dir=str(build),
+                          results_xml=str(build / "results.xml"),
+                          extra_env={"HMI_RTL_JOB": str(job_dir)})
+        n_tests, n_failed = get_results(Path(xml))
+    except SystemExit as e:              # the runner exits on build/simulator errors
+        raise RuntimeError(f"RTL build or simulation failed (exit {e.code})") from None
+    finally:
+        sys.path[:] = saved
+    if n_tests != 1 or n_failed:
+        raise RuntimeError(f"RTL replay test failed (see {build / 'results.xml'})")
     if not res.exists():
-        raise RuntimeError(f"the RTL run wrote no result (see {build / 'results.xml'})")
-    return json.loads(res.read_text())
+        raise RuntimeError("the RTL run wrote no result")
+    out = json.loads(res.read_text())
+    if out.get("job_sha256") != job_hash(job_dir) or len(out.get("u", [])) != job["n_ticks"]:
+        raise RuntimeError("the RTL result does not belong to this job")
+    return out
 
 
 # ------------------------------------------------------------------------ checking
@@ -136,6 +161,15 @@ def compare(seg: Segment, result: dict, n_expected: int = None) -> Verdict:
     if n != want_n or len(result["x"]) != n or len(result["status"]) != n:
         return Verdict(False, n, 0, "length", f"RTL returned {n} ticks, expected {want_n}")
     exp = replay_segment(seg, n)
+    if seg.n_ticks:
+        # the replayed job must be the flight the engine recorded, else both sides could
+        # drift together (a slicing bug) and still agree
+        for name, rec, rep in (("x", seg.x_p, exp["x_p"]), ("u", seg.u, exp["u"]),
+                               ("flags", seg.flags, exp["flags"])):
+            if rec[:n] != rep:
+                k = next(i for i in range(n) if rec[i] != rep[i])
+                return Verdict(False, n, k, "job", f"tick {k}: job replay differs from the "
+                               f"recorded flight in {name}")
     for k in range(n):
         x_after = exp["x_p"][k + 1] if k + 1 < n else exp["x_p_end"]
         for name, got, want in (("x", result["x"][k], x_after), ("u", result["u"][k], exp["u"][k]),
