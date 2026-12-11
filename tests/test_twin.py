@@ -207,8 +207,10 @@ def test_plant_error_below_controller_error():
     f = formats.choose(18)
     c = twin.make_consts(f, AD, BD, K, P)
     # Feed the plant u with as many fraction bits as its input shift allows (shift 0),
-    # so only the plant's own quantization (Ad, Bd, state rounding) remains.
-    fh = dataclasses.replace(f, FU=f.FA + f.FP - f.FB)
+    # so only the plant's own quantization (Ad, Bd, state rounding) remains. Such u
+    # words need more than W bits, so the synthetic format also widens W (it only bounds
+    # the u/d range check in plant_step).
+    fh = dataclasses.replace(f, FU=f.FA + f.FP - f.FB, W=f.WP - 1)
     hover = int(np.floor(UFF * 2 ** fh.FU + 0.5))
     ch = dataclasses.replace(c, u_hover=[hover, hover])
     x_p = [0] * 6
@@ -265,3 +267,46 @@ def test_generator_other_width(tmp_path):
     gen_params.main(W=8, out_vh=str(vh), out_json=str(js))
     assert re.search(r"^`define LQR_W 8$", vh.read_text(), re.M)
     assert json.loads(js.read_text())["formats"]["W"] == 8
+
+
+# --- input hardening ----------------------------------------------------------
+
+def test_twin_coerces_numpy_ints():
+    """numpy int64 inputs give the same result as Python ints (no int64 wrap)."""
+    f = formats.choose(24, WP=34)
+    c = twin.make_consts(f, AD, BD, K, P)
+    big = (1 << (f.WP - 1)) - 1            # Ad_ij * x_p_j ~ 2^65 overflows int64
+    x_p = [big] * 6
+    u, d = [c.u_max, c.u_min], [3, -3]
+    assert twin.plant_step(np.array(x_p, dtype=np.int64), np.array(u, dtype=np.int64),
+                           np.array(d, dtype=np.int64), c, f) == twin.plant_step(x_p, u, d, c, f)
+    x_c = twin.plant_to_ctrl(x_p, f)
+    assert twin.plant_to_ctrl(np.array(x_p, dtype=np.int64), f) == x_c
+    assert all(type(v) is int for v in x_c)
+    hi = (1 << (f.W - 1)) - 1
+    xc, xr = [hi, -hi - 1, 5, -5, hi, 0], [-hi - 1, hi, 0, 0, 0, hi]
+    got = twin.ctrl_step(np.array(xc, dtype=np.int64), np.array(xr, dtype=np.int64), c, f)
+    assert got == twin.ctrl_step(xc, xr, c, f)
+    assert all(type(v) is int for v in got[0]) and type(got[1]) is int
+
+
+def test_twin_rejects_out_of_range_inputs():
+    f = formats.choose(18)
+    c = twin.make_consts(f, AD, BD, K, P)
+    over, over_p = 1 << (f.W - 1), 1 << (f.WP - 1)
+    z6 = [0] * 6
+    with pytest.raises(ValueError):
+        twin.ctrl_step([over, 0, 0, 0, 0, 0], z6, c, f)
+    with pytest.raises(ValueError):
+        twin.ctrl_step(z6, [0, 0, -over - 1, 0, 0, 0], c, f)
+    with pytest.raises(ValueError):
+        twin.plant_step([over_p, 0, 0, 0, 0, 0], c.u_ff, [0, 0], c, f)
+    with pytest.raises(ValueError):
+        twin.plant_step(z6, [over, 0], [0, 0], c, f)
+    with pytest.raises(ValueError):
+        twin.plant_step(z6, c.u_ff, [0, -over - 1], c, f)
+    with pytest.raises(ValueError):
+        twin.plant_to_ctrl([0, 0, 0, 0, 0, -over_p - 1], f)
+    # limits themselves are accepted
+    twin.ctrl_step([over - 1] * 6, [-over] * 6, c, f)
+    twin.plant_to_ctrl([over_p - 1] * 6, f)
