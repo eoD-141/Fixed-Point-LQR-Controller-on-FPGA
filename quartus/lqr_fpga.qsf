@@ -8,19 +8,19 @@
 #       https://eecs.engineering.oregonstate.edu/education/inventory_datasheets/P1533579709.pdf
 #   [3] SW[9:0] cross-checked against a forum post quoting Terasic's QSF:
 #       https://community.altera.com/discussions/university-program/de10-lite-pins-tcl-file/161876/replies/161880
+#   [4] Independent check of all pins and I/O standards (incl. KEY "3.3 V SCHMITT TRIGGER") against
+#       Terasic System Builder DE10_LITE_Golden_Top.qsf files: 0 mismatches.
+#       https://raw.githubusercontent.com/janaite/fpga-de10lite-golden-top/master/DE10_LITE_Golden_Top.qsf
+#       https://raw.githubusercontent.com/Aaron-Zhao123/ELEC50009/main/lab3/src/Golden_Top/DE10_LITE_Golden_Top.qsf
+# Junction temperature range 0..85 C as in the Terasic Golden Top .qsf [4].
 # I/O standard: 3.3-V LVTTL per the manual; KEY0/KEY1 are listed there as 3.3 V Schmitt Trigger.
-#   (If Quartus rejects the Schmitt string, use "3.3-V LVTTL" for KEY[*]; behaviour is unchanged for this design.)
 
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
 set_global_assignment -name TOP_LEVEL_ENTITY de10lite_top
 set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
-set_global_assignment -name ORIGINAL_QUARTUS_VERSION 18.1.0
-set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 1
 set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
 set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
-set_global_assignment -name STRATIX_DEVICE_IO_STANDARD "3.3-V LVTTL"
-set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED WITH WEAK PULL-UP"
 
 # Design files (sim-only sim/tb_top.v deliberately excluded)
 

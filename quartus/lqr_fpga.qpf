@@ -1,3 +1,2 @@
 # Quartus Prime project file for the DE10-Lite LQR controller
-QUARTUS_VERSION = "18.1"
 PROJECT_REVISION = "lqr_fpga"
