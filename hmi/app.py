@@ -240,6 +240,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, ev):
         self.cancel_rtl()
+        if self._last_job is not None:
+            shutil.rmtree(self._last_job, ignore_errors=True)
         super().closeEvent(ev)
 
     def _rtl_error(self, err):

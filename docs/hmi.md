@@ -37,6 +37,7 @@ reports a missing `libEGL.so.1` or `libxkbcommon`, install them:
 | Target px, pz, Go | Same as clicking: the reference is clamped to the arena (px −2..2 m, pz −1..2 m) and to what the state format can hold. |
 | Disturbance | Adds a thrust kick of the chosen strength to both rotors for 20 ms: *Push left/right* is differential (it tilts the drone, so it is pushed sideways), *Gust up/down* is common-mode. Kicks that overlap add up. |
 | LQR tuning | Five log sliders (×0.01 to ×100) multiplying the Bryson's-rule defaults in `model/params.py`: position, angle, velocity and rate weights in Q, thrust effort R. K is recomputed with `dlqr` on release. A retune that cannot work is refused with the reason, and the sliders spring back: for example position ×100 with R ×0.01 is stable as a linear system but diverges once the thrust clamp is active. |
+| Plant | *Linear* (the on-chip linear plant). *Nonlinear* is greyed out until Plan 4 adds the nonlinear plant. |
 | Word length, Rounding | Controller word length W (8–24 bits; the plant stays 32 bits) and round-to-nearest or truncate. |
 | Format readout | The Q formats in use (Q*n*.*f* = *n* bits, *f* fraction bits) and the largest gain word against the word's limit. |
 | Flag lamps | Sticky saturation flags, same bits as the RTL `STATUS` register: error saturated, controller output saturated, thrust clamped, plant state saturated. *Clear* resets them. The clamp lamp lighting on a 1 m step is normal: the LQR asks for more thrust than a rotor has, and the clamp limits it to 0..F_max. |

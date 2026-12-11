@@ -17,7 +17,7 @@ Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip line
 | `tests/` | pytest tests of the model and project files |
 | `sim/` | cocotb RTL tests with pytest runners; `sim/vectors/` holds generated vectors |
 | `quartus/` | Quartus project for the DE10-Lite (see `quartus/README.md`) |
-| `docs/` | Register map, results template, design spec and plan |
+| `docs/` | Register map, results template, design spec, implementation plans, HMI guide (`hmi.md`) |
 | `matlab/` | MATLAB reference scripts |
 | `hmi/` | Desktop HMI (PySide6 + pyqtgraph): engine on the twin, drone view, plots, controls |
 
