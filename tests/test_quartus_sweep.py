@@ -1,5 +1,6 @@
 """Tests for scripts/quartus_sweep.py (no Quartus needed: parsers and --dry-run only)."""
 import csv
+import os
 import re
 import subprocess
 import sys
@@ -10,6 +11,13 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import quartus_sweep as qs  # noqa: E402
+
+
+def qpath(p):
+    """A path as rewrite_qsf writes it: resolved, forward slashes, quoted if it has a space."""
+    s = Path(p).resolve().as_posix()
+    return f'"{s}"' if " " in s else s
+
 
 # HAND-WRITTEN fixtures in the documented Quartus .summary layout ("Label : value" lines).
 # They are NOT output of a real Quartus run; the numbers are made up.
@@ -82,10 +90,11 @@ def test_rewrite_qsf_absolute_paths(tmp_path):
     gen = tmp_path / "gen"
     out = qs.rewrite_qsf(src, ROOT / "rtl", gen, {"N_MAC": 12, "MUL_LAT": 0, "PLANT": 1})
     assert "../rtl" not in out.replace("# ", "")
-    files = re.findall(r"VERILOG_FILE (\S+)", out)
+    # Paths that contain a space (e.g. a Windows user folder) are written in double quotes.
+    files = [f.strip('"') for f in re.findall(r'VERILOG_FILE ("[^"]+"|\S+)', out)]
     assert len(files) == len(re.findall(r"VERILOG_FILE", src))
     assert all(Path(f).is_absolute() and Path(f).is_file() for f in files)
-    assert f"SEARCH_PATH {gen.as_posix()}" in out
+    assert f"SEARCH_PATH {qpath(gen)}" in out
     for n, v in (("N_MAC", 12), ("MUL_LAT", 0), ("PLANT", 1)):
         assert f"set_parameter -name {n} {v}" in out
 
@@ -156,7 +165,7 @@ def test_dry_run_two_configs(tmp_path):
         assert f"`define LQR_W {W}\n" in vh
         qsf = (d / "lqr_fpga.qsf").read_text()
         assert "set_parameter -name N_MAC 2" in qsf and "set_parameter -name PLANT 0" in qsf
-        assert f"SEARCH_PATH {(d / 'gen').as_posix()}" in qsf
+        assert f"SEARCH_PATH {qpath((d / 'gen').resolve())}" in qsf
     assert not (tmp_path / "r.csv").exists()
 
 
@@ -178,11 +187,13 @@ def test_append_csv_roundtrip(tmp_path):
 
 
 def test_quartus_bin_resolution(tmp_path, monkeypatch):
-    exe = tmp_path / "quartus_sh"
+    # shutil.which only finds executables with a PATHEXT extension on Windows.
+    exe = tmp_path / ("quartus_sh.exe" if sys.platform == "win32" else "quartus_sh")
     exe.write_text("")
     exe.chmod(0o755)
-    assert qs.find_quartus_sh(str(tmp_path)) == str(exe)
-    assert qs.find_quartus_sh(str(exe)) == str(exe)
+    same = os.path.normcase  # which() may return quartus_sh.EXE on Windows
+    assert same(qs.find_quartus_sh(str(tmp_path))) == same(str(exe))
+    assert same(qs.find_quartus_sh(str(exe))) == same(str(exe))
     monkeypatch.setenv("PATH", "")
     assert qs.find_quartus_sh(None) is None
     with pytest.raises(SystemExit):
