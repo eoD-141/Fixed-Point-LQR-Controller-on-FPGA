@@ -23,9 +23,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Regenerate parameters and check they are committed
-        run: |
-          python -m model.gen_params --W 18
-          git diff --exit-code rtl/gen sim/vectors
+        run: python scripts/check_generated.py
 
       - name: Model, RTL and cocotb tests
         run: python -m pytest tests sim -v
