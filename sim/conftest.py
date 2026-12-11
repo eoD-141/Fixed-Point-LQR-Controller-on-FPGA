@@ -58,3 +58,20 @@ def build_and_test(toplevel, sources, parameters, test_module, includes=None, te
             ),
         },
     )
+
+
+def gen_dir(W):
+    """Build directory holding the per-W generated lqr_params.vh / default.json (ruling R2)."""
+    return SIM_DIR / f"sim_build_lqr_gen_W{W}"
+
+
+def gen_params_for(W, WP=32):
+    """Regenerate lqr_params.vh + default.json for (W, WP) into gen_dir(W).
+
+    Returns (gdir, Formats). Pass `includes=[gdir]` to build_and_test so the per-W header
+    shadows the committed W=18 one in rtl/gen.
+    """
+    from model import gen_params
+    gdir = gen_dir(W)
+    f, _ = gen_params.main(W=W, WP=WP, out_vh=gdir / "lqr_params.vh", out_json=gdir / "default.json")
+    return gdir, f
