@@ -5,6 +5,7 @@ import math
 import re
 
 import numpy as np
+import pytest
 
 from model import formats, gen_params, nonlinear, params, twin, twin_nl
 from model.fixed import QFormat, quantize
@@ -36,7 +37,8 @@ def test_reduce_angle_edges():
     pi, lsb = NL.PI, 1
     lim = (1 << (F.WP - 1)) - 1
     for t in (0, NL.HALF_PI, -NL.HALF_PI, pi, -pi, pi + lsb, pi - lsb, -pi + lsb, -pi - lsb,
-              3 * pi, -3 * pi, int(10 * 2 ** F.FP), -int(10 * 2 ** F.FP), lim, -lim):
+              3 * pi, -3 * pi, int(10 * 2 ** F.FP), -int(10 * 2 ** F.FP), lim, -lim,
+              -lim - 1):                  # -lim-1 = -2^(WP-1): the true minimum
         sn, cs = _sincos(t)
         th = t / 2.0 ** F.FP
         assert abs(sn - math.sin(th)) < 1e-6, (t, sn, math.sin(th))
@@ -111,3 +113,14 @@ def test_generator_nl_roundtrip(tmp_path):
     gen_params.main(W=18, WP=32, out_vh=str(vh), out_json=str(js))
     assert re.search(r"^`define LQR_NL_NC 24$", vh.read_text(), re.M)
     assert json.loads(js.read_text())["nl"] == dataclasses.asdict(NL)
+
+
+def test_make_nl_consts_errors():
+    with pytest.raises(ValueError, match=r"FC=30 < FP=31"):           # checked before quantizing PI
+        twin_nl.make_nl_consts(dataclasses.replace(F, FP=31), P)
+    with pytest.raises(ValueError, match="does not fit"):            # Ts*g at frac FP
+        twin_nl.make_nl_consts(F, dict(P, g=1e5))
+    with pytest.raises(ValueError, match=r"negative shift FTM\+FU-FP"):
+        twin_nl.make_nl_consts(dataclasses.replace(F, FU=0), dict(P, m=1e-6))
+    with pytest.raises(ValueError, match=r"negative shift FTLI\+FU-FP"):
+        twin_nl.make_nl_consts(dataclasses.replace(F, FU=0), dict(P, I=1e-9))
