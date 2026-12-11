@@ -40,7 +40,11 @@ SOURCE = "https://arxiv.org/pdf/2404.07837"
 #  * F_max = 2 motors * 0.15971 N = 0.31943 N per planar rotor (derived from
 #    the thrust fit at full command). Hover per rotor = m*g/2 = 0.1324 N, so
 #    max thrust/weight = 2.4.
-#  * g = 9.81 m/s^2 (standard). Ts = 1 ms (design choice, spec section 5).
+#  * g = 9.81 m/s^2: standard gravity g_n = 9.80665 m/s^2 (980.665 cm/s^2, conventional
+#    value fixed by the 3rd CGPM, 1901, Declaration 2:
+#    https://www.bipm.org/committees/cg/cgpm/3-1901/resolution-2), rounded to 3 significant
+#    digits (+0.034 %). 9.81 is kept because every generated constant derives from it.
+#    Ts = 1 ms (design choice, spec section 5).
 _m = 0.027
 _Ixx = 1.66e-5
 _arm = 0.046

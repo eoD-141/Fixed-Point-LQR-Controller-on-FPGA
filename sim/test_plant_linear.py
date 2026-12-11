@@ -69,7 +69,7 @@ async def _start(dut, c, f):
     dut.x_init_flat.value = 0
     dut.u_flat.value = 0
     dut.d_flat.value = 0
-    dut.uff_flat.value = _flat(c.u_hover, f.W)          # R1: tied to the hover thrust
+    dut.uhover_flat.value = _flat(c.u_hover, f.W)          # R1: tied to the hover thrust
     dut.rst.value = 1
     for _ in range(2):
         await FallingEdge(dut.clk)

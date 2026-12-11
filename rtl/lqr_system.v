@@ -148,6 +148,6 @@ module lqr_system #(
     plant_linear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(ROUND),
                    .MUL_LAT(MUL_LAT)) u_plant (
         .clk(clk), .rst(sys_rst), .start(plant_start), .load(load_ack),
-        .x_init_flat(x0_flat), .u_flat(u_flat), .uff_flat(UHOVER), .d_flat(d_flat),
+        .x_init_flat(x0_flat), .u_flat(u_flat), .uhover_flat(UHOVER), .d_flat(d_flat),
         .busy(p_busy), .done(p_done), .x_flat(xp_flat), .sat(p_sat));
 endmodule
