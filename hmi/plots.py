@@ -5,7 +5,7 @@ import pyqtgraph as pg
 C = {"px": (90, 160, 255), "pz": (80, 220, 120), "th": (255, 200, 60),
      "F1": (90, 160, 255), "F2": (255, 120, 90), "rtl": (230, 80, 230)}
 ERR_FLOOR = 1e-9            # log axis: errors below this are drawn at the floor
-OVERLAY_POINTS = 400        # RTL dots per curve
+OVERLAY_POINTS = 150        # RTL dots per curve
 MAX_POINTS = 2500           # per curve per frame (stride decimation keeps frames fast)
 
 
@@ -49,7 +49,7 @@ class LivePlots(pg.GraphicsLayoutWidget):
         for v in (0.0, F_max):
             self.p_thr.addLine(y=v, pen=_dash((160, 160, 160)))
         # RTL overlay (Plan 3): drawn only when set_overlay gets data
-        sym = dict(pen=None, symbol="o", symbolSize=5, symbolBrush=C["rtl"], symbolPen=None)
+        sym = dict(pen=None, symbol="o", symbolSize=4, symbolBrush=C["rtl"], symbolPen=None)
         self.o = {
             "px": self.p_pos.plot(**sym),
             "pz": self.p_pos.plot(**sym),
