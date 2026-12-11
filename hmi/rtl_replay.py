@@ -103,12 +103,18 @@ def run_job(job_dir, sim: str = None) -> dict:
 
     Raises RuntimeError if the simulator is missing, the build or the cocotb test fails, or
     the result does not belong to this job (no stale result is ever returned)."""
-    from cocotb_tools.runner import get_results, get_runner
     job_dir = Path(job_dir).resolve()
     job = load_job(job_dir)
     sim = sim or os.getenv("SIM", "icarus")
     if sim == "icarus" and shutil.which("iverilog") is None:
-        raise RuntimeError("Icarus Verilog (iverilog) is not installed: sudo apt install iverilog")
+        raise RuntimeError("Icarus Verilog (iverilog) is not installed or not on PATH "
+                           "(Linux: sudo apt install iverilog; Windows: install Icarus Verilog "
+                           "and add its bin folder to PATH)")
+    try:
+        from cocotb_tools.runner import get_results, get_runner
+    except ImportError as exc:
+        raise RuntimeError(f"cocotb is not installed or cannot load ({exc}): "
+                           "pip install -r requirements.txt") from exc
     res = job_dir / "result.json"
     build = job_dir / "sim_build"
     res.unlink(missing_ok=True)
