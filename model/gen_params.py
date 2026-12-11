@@ -12,6 +12,7 @@ import dataclasses
 import json
 import os
 import secrets
+import time
 from pathlib import Path
 
 from model import formats, params, twin, twin_nl
@@ -101,17 +102,31 @@ def _write_atomic(path: Path, text: str):
     """Write `text` to `path` atomically (temp file in the same dir + os.replace).
 
     Concurrent writers/readers never see a partial file; identical content is not rewritten.
+    On Windows os.replace raises PermissionError while another thread or process has the target
+    open, so the replace is retried briefly; it stops early once the target already holds `text`.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         if path.read_text() == text:
             return
-    except FileNotFoundError:
+    except (FileNotFoundError, PermissionError):  # PermissionError: Windows, mid-replace
         pass
     tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
     try:
         tmp.write_text(text)
-        os.replace(tmp, path)
+        for attempt in range(100):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                try:
+                    if path.read_text() == text:
+                        break
+                except OSError:
+                    pass
+                if attempt == 99:
+                    raise
+                time.sleep(0.001 * (attempt + 1))
     finally:
         if tmp.exists():
             tmp.unlink()

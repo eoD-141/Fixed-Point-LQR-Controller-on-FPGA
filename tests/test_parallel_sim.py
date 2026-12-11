@@ -49,6 +49,12 @@ def test_parallel_gen_no_torn_reads(tmp_path):
                     text = p.read_text()
                 except FileNotFoundError:
                     continue
+                except PermissionError:
+                    # Windows refuses to open a file while os.replace swaps it; that is a
+                    # retryable refusal, not a torn read.
+                    if sys.platform != "win32":
+                        raise
+                    continue
                 if text != ref:
                     bad.append(len(text))
         except Exception as e:  # pragma: no cover
