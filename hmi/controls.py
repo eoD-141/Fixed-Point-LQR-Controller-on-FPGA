@@ -1,7 +1,7 @@
 """Control panel: run/pause, setpoint, disturbances, Q/R tuning, fixed-point settings, export."""
 import math
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QSlider, QSpinBox, QVBoxLayout,
@@ -93,14 +93,19 @@ class ControlPanel(QWidget):
             s.setSingleStep(0.1)
             s.setDecimals(2)
             s.setSuffix(" m")
+            s.setKeyboardTracking(False)
             h.addWidget(QLabel(name))
             h.addWidget(s)
             self.sp.append(s)
         go = QPushButton("Go")
-        go.clicked.connect(lambda: self.setpoint_changed.emit(self.sp[0].value(),
-                                                              self.sp[1].value()))
+        go.clicked.connect(self._emit_setpoint)
+        for s in self.sp:
+            s.editingFinished.connect(self._emit_setpoint)
         h.addWidget(go)
         return g
+
+    def _emit_setpoint(self):
+        self.setpoint_changed.emit(self.sp[0].value(), self.sp[1].value())
 
     def show_setpoint(self, px, pz):
         for s, v in zip(self.sp, (px, pz)):
@@ -114,7 +119,8 @@ class ControlPanel(QWidget):
         self.strength = QDoubleSpinBox()
         self.strength.setRange(0.01, 0.30)
         self.strength.setSingleStep(0.01)
-        self.strength.setValue(0.10)
+        self.strength.setValue(0.20)
+        self.strength.setToolTip("Thrust disturbance added for 20 ms (hover thrust is 0.13 N per rotor)")
         self.strength.setSuffix(" N")
         grid.addWidget(QLabel("Strength"), 0, 0)
         grid.addWidget(self.strength, 0, 1)
@@ -138,6 +144,11 @@ class ControlPanel(QWidget):
         g = QGroupBox("LQR tuning (multiplies Bryson's-rule Q, R)")
         form = QFormLayout(g)
         self.sliders, self.slider_labels = {}, {}
+        # keyboard / page steps and key auto-repeat retune once, 250 ms after the last change
+        self._tune_timer = QTimer(self)
+        self._tune_timer.setSingleShot(True)
+        self._tune_timer.setInterval(250)
+        self._tune_timer.timeout.connect(self._emit_tuning)
         for key, label in TUNE_FIELDS:
             s = QSlider(Qt.Horizontal)
             s.setRange(0, SLIDER_STEPS)
@@ -148,7 +159,7 @@ class ControlPanel(QWidget):
             s.valueChanged.connect(lambda v, l=lab: l.setText(f"x{slider_to_mult(v):.3g}"))
             s.sliderReleased.connect(self._emit_tuning)
             s.valueChanged.connect(lambda _v, sl=s: None if sl.isSliderDown() else
-                                   self._emit_tuning())
+                                   self._tune_timer.start())
             row = QHBoxLayout()
             row.addWidget(s)
             row.addWidget(lab)
@@ -175,6 +186,7 @@ class ControlPanel(QWidget):
         self._emit_tuning()
 
     def _emit_tuning(self):
+        self._tune_timer.stop()
         self.tuning_changed.emit(self.tuning())
 
     def _fxp_box(self):
@@ -227,10 +239,9 @@ class ControlPanel(QWidget):
             f"state/ref  Q{f.W}.{f.FS}   gain  Q{f.W}.{f.FK}\n"
             f"thrust     Q{f.W}.{f.FU}   plant Q{f.WP}.{f.FP}\n"
             f"max |K word| {kmax} of {(1 << (f.W - 1)) - 1}")
-        for w, v in ((self.W, f.W),):
-            w.blockSignals(True)
-            w.setValue(v)
-            w.blockSignals(False)
+        self.W.blockSignals(True)
+        self.W.setValue(f.W)
+        self.W.blockSignals(False)
 
     def show_flags(self, sticky: int):
         for bit, lab in self.lamps.items():

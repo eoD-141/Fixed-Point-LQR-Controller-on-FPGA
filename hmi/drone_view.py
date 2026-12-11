@@ -37,8 +37,9 @@ class DroneView(pg.PlotWidget):
                                          pen=pg.mkPen("w"))
         self.addItem(self.rotors)
         self.arrows = [self.plot(pen=pg.mkPen((80, 220, 120), width=3)) for _ in range(2)]
-        self.target = pg.ScatterPlotItem(size=22, symbol="+", pen=pg.mkPen((255, 80, 80), width=3),
+        self.target = pg.ScatterPlotItem(size=26, symbol="o", pen=pg.mkPen((255, 80, 80), width=2),
                                          brush=None)
+        self.target.setZValue(-1)                     # under the drone when on target
         self.addItem(self.target)
         self.legend = pg.TextItem(f"drone drawn {DRAW_SCALE:g}x size · orange: float reference",
                                   color=(170, 170, 170), anchor=(0, 0))
@@ -47,6 +48,8 @@ class DroneView(pg.PlotWidget):
         self.scene().sigMouseClicked.connect(self._clicked)
 
     def _clicked(self, ev):
+        if ev.button() != pg.QtCore.Qt.LeftButton or ev.double():
+            return
         p = self.getPlotItem().vb.mapSceneToView(ev.scenePos())
         self.target_clicked.emit(float(p.x()), float(p.y()))
 
@@ -58,12 +61,13 @@ class DroneView(pg.PlotWidget):
         c = np.array([x[0], x[1]], float)
         return c + L * axis, c - L * axis, np.array([-np.sin(th), np.cos(th)])
 
-    def update_view(self, x, x_ref, u, F_max: float, trail=None, x_float=None):
-        """x, x_ref: 6 physical states; u: [F1, F2] in N; trail: (px, pz) arrays."""
+    def update_view(self, x, x_ref, u, F_max: float, trail=None, x_float=None, d=(0.0, 0.0)):
+        """x, x_ref: 6 physical states; u: [F1, F2] in N (controller); d: disturbance in N,
+        drawn added to the thrust arrows so kicks are visible; trail: (px, pz) arrays."""
         r1, r2, up = self._geometry(x)
         self.body.setData([r2[0], r1[0]], [r2[1], r1[1]])
         self.rotors.setData([r1[0], r2[0]], [r1[1], r2[1]])
-        for arrow, r, f in ((self.arrows[0], r1, u[0]), (self.arrows[1], r2, u[1])):
+        for arrow, r, f in ((self.arrows[0], r1, u[0] + d[0]), (self.arrows[1], r2, u[1] + d[1])):
             tip = r + up * ARROW_M * max(float(f), 0.0) / F_max
             arrow.setData([r[0], tip[0]], [r[1], tip[1]])
         self.target.setData([x_ref[0]], [x_ref[1]])
