@@ -25,7 +25,7 @@
 
 ## Review Focus
 
-1. **Aggressive retune** (Q multipliers ×100, R ×0.01) → K grows past the default gain format; formats adapt (FK drops), the K words fit, no `ValueError` from `make_consts`. Test: `test_choose_with_large_K` (Task 1), `test_retune_changes_formats_starts_segment` (Task 2).
+1. **Aggressive retune** (R ×0.01) → K grows past the default gain format; formats adapt (FK drops), the K words fit, no `ValueError` from `make_consts`. A retune that is linearly stable but diverges once the thrust clamp is active (found during Task 2: position Q ×100 with R ×0.01) is rejected with that reason. Test: `test_choose_with_large_K`, `test_K_diverging_under_clamp` (Task 1), `test_retune_changes_formats_starts_segment`, `test_retune_diverging_under_clamp_rejected` (Task 2).
 2. **Setpoint outside the representable range** (click far outside the arena, W=8) → clamped to the arena and to what the state format can hold, never a crash. Test: `test_setpoint_clamped` (Task 2).
 3. **Word-length change mid-flight** → drone continues from its current physical state (requantized), plots continue, a new segment starts. Test: `test_word_length_change_keeps_state` (Task 2).
 4. **Kick while a kick is still active, or kicks big enough to saturate** → disturbances add up per tick, are clamped to the thrust format, and the loop stays stable. Test: `test_overlapping_kicks` (Task 2).
