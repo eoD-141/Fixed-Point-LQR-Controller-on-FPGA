@@ -20,18 +20,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import matplotlib  # noqa: E402
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
 from model import study  # noqa: E402
 
 COLUMNS = ["W", "mode", "plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
            "ss_rms_theta", "converged", "float_converged", "float_max_abs", "flags",
-           "plant_sat_ticks"]
+           "plant_sat_ticks", "bounded", "ff_only_pz_offset", "ff_only_converged"]
 BASE_COLUMNS = ["plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
-                "ss_rms_theta", "converged", "float_converged", "float_max_abs", "plant_sat_ticks"]
+                "ss_rms_theta", "converged", "float_converged", "float_max_abs", "plant_sat_ticks", "bounded"]
 F_BEGIN, F_END = "<!-- FINDINGS-BEGIN -->", "<!-- FINDINGS-END -->"
 
 
@@ -83,7 +78,16 @@ def always_plant_sat(rows, plant, scenario):
     return bool(pts) and all(pts)
 
 
+def _pyplot():
+    """matplotlib is imported lazily so the report logic runs without it (CI)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    return plt
+
+
 def plot_rms(rows, Ws, modes, plants, path):
+    plt = _pyplot()
     scs = list(study.STUDY_SCENARIOS)
     fig, axes = plt.subplots(1, len(scs), figsize=(4 * len(scs), 3.8), sharey=True)
     for ax, sc in zip(axes, scs):
@@ -110,6 +114,7 @@ def plot_theta(rows, plants, modes, out):
     """theta(t) of large_angle, linear vs nonlinear, at W=18 and at the smallest converging W."""
     if "nearest" not in modes:
         return []
+    plt = _pyplot()
     cand = [min_converging(rows, p, "nearest", "large_angle")[0] for p in plants]
     cand = [c for c in cand if c is not None]
     Wlo = max(cand) if cand else None  # smallest W at which every plotted plant converges
@@ -158,10 +163,21 @@ def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_finding
          "Errors are fixed minus float physical state, per tick; `rms_pos` is the RMS of "
          "hypot(dpx, dpz) in m, `rms_theta` the RMS of dtheta in rad; `ss_rms_theta` is the "
          "RMS of theta itself (not minus float) over the last %d ticks; `converged` means "
-         "|px-ref|, |pz-ref| < %.2f m and |theta| < %.2f rad at the final tick (physical ref). "
-         "Scenario values that do not fit a format saturate instead of failing." %
+         "settled within %.2f m / %.2f rad at the end of the run (|px-ref|, |pz-ref| < %.2f m "
+         "and |theta| < %.2f rad at the final tick, physical ref); it is a settling criterion, "
+         "not a stability verdict, and a run that does not converge is called unstable only if "
+         "`bounded` is no (plant saturation or a non-finite state). "
+         "Scenario values that do not fit a format saturate instead of failing. "
+         "Feed-forward note: the linear plant subtracts the hover thrust u_hover, which is "
+         "the W-bit quantized feed-forward u_ff, so the quantization of u_ff cancels in the "
+         "linear loop; the nonlinear plant compares the absolute thrust with gravity at plant "
+         "precision, so the same quantization acts as a thrust bias there. The columns "
+         "`ff_only_pz_offset` and `ff_only_converged` in results.csv give the final pz offset "
+         "and converged flag of the float loop of that plant with only u_ff quantized to the "
+         "W-bit thrust format, to separate this effect from the controller's fixed-point "
+         "error when the two plants are compared at small W." %
          (", ".join(map(str, Ws)), ", ".join(modes), ", ".join(plants), len(scs), study.N_TICKS,
-          study.SS_TICKS, study.CONV_POS, study.CONV_THETA), "",
+          study.SS_TICKS, study.CONV_POS, study.CONV_THETA, study.CONV_POS, study.CONV_THETA), "",
          "Resource and timing (Quartus) results are not part of this study; they come from "
          "`scripts/quartus_sweep.py` (Task 9), run on the owner's PC.", ""]
     L += ["## Minimum converging W", "",

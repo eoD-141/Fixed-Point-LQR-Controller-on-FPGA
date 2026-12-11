@@ -10,6 +10,19 @@ on the physical plant state: x_p / 2^FP against the float state before each tick
 Scenario values (physical units) follow the sim/scenarios.py schema. Values that do not fit a
 format are saturated (not rejected): a controller too narrow for a scenario is a result, not an
 error. Non-finite metrics are reported as inf.
+
+`converged` means "settled within 2 cm / 0.02 rad at the end of the run"; it is a settling
+criterion, not a stability verdict. `bounded` is False only if the fixed-point state is
+unbounded (the plant saturated at some tick, or a state is non-finite); a run can be bounded
+and not converged (offset or limit cycle).
+
+Feed-forward diagnostic (`ff_only_*`): the plants differ in how the hover thrust enters. The
+linear plant subtracts u_hover, which is the W-bit quantized u_ff, so the quantization of the
+feed-forward cancels in the linear loop. The nonlinear plant compares the absolute thrust with
+gravity at plant precision, so the same quantization appears as a constant thrust bias. The
+float loop with only u_ff quantized to the W-bit thrust format (`ff_quant_only`) reports the
+resulting final pz offset and its converged flag, which separates this effect from the
+controller's fixed-point error when comparing the two plants at small W.
 """
 import math
 from functools import lru_cache
@@ -124,6 +137,9 @@ def _metrics(x, ref, x_ref, ticks_flags):
             "float_max_abs": _fin(np.abs(ref).max()),
             "flags": int(np.bitwise_or.reduce(ticks_flags)),
             "plant_sat_ticks": int(sum(1 for fl in ticks_flags if fl & twin.FLAG_PLANT_SAT)),
+            # False only if the fixed-point state is unbounded (plant saturation / non-finite)
+            "bounded": bool(np.all(np.isfinite(x))
+                            and not any(fl & twin.FLAG_PLANT_SAT for fl in ticks_flags)),
         }
 
 
@@ -141,13 +157,42 @@ def simulate(W, mode, plant_name, scenario):
     return {"x_fx": x_fx, "x_fl": x_fl, "flags": out["flags"]}
 
 
+def ff_quant_only(W: int, plant: str, scenario: str) -> dict:
+    """Float closed loop of `plant` with only the feed-forward u_ff quantized to the W-bit thrust
+    format (nearest). Returns {"pz_offset": final pz - pz_ref (m), "converged": bool}."""
+    sc = STUDY_SCENARIOS[scenario]
+    Ad, Bd, K = _model()
+    p = PARAMS
+    f = formats.choose(W, WP, "nearest", "nearest")
+    u_ff = _qsat(p["m"] * p["g"] / 2, f.qu) / 2.0 ** f.FU
+    x0 = np.asarray(sc["x0"], float)
+    xr = np.asarray(sc["x_ref"], float)
+    d = _dist_array(sc)
+    with np.errstate(all="ignore"):
+        if plant == "linear":
+            x = _simulate_linear_float(Ad, Bd, K, x0, xr, sc["n_ticks"], u_ff, 0.0, p["F_max"], d)
+        elif plant == "nonlinear":
+            x = nonlinear.simulate_float_nl(K, x0, xr, sc["n_ticks"], u_ff, 0.0, p["F_max"],
+                                            d=d)["x"]
+        else:
+            raise ValueError(f"unknown plant {plant!r}")
+    return {"pz_offset": _fin(x[-1, 1] - xr[1]), "converged": _converged(x, xr)}
+
+
+def _simulate_linear_float(Ad, Bd, K, x0, xr, n, u_ff, u_min, u_max, d):
+    return plant.simulate_float(Ad, Bd, K, x0, xr, n, u_ff, u_min, u_max, d=d)["x"]
+
+
 def run_one(W: int, mode: str, plant: str, scenario: str) -> dict:
     """One grid point; see the module docstring. Keys: W, mode, plant, scenario, rms_pos,
     rms_theta, max_pos, max_theta, ss_rms_theta, converged, float_converged, float_max_abs (max |state| of
-    the float run, all states), flags, plant_sat_ticks."""
+    the float run, all states), flags, plant_sat_ticks, bounded, ff_only_pz_offset,
+    ff_only_converged (see `ff_quant_only`)."""
     s = simulate(W, mode, plant, scenario)
     m = _metrics(s["x_fx"], s["x_fl"], STUDY_SCENARIOS[scenario]["x_ref"], s["flags"])
-    return {"W": W, "mode": mode, "plant": plant, "scenario": scenario, **m}
+    ff = ff_quant_only(W, plant, scenario)
+    return {"W": W, "mode": mode, "plant": plant, "scenario": scenario, **m,
+            "ff_only_pz_offset": ff["pz_offset"], "ff_only_converged": ff["converged"]}
 
 
 def plant_only_baseline(plant: str, scenario: str) -> dict:

@@ -38,7 +38,7 @@ Python, cocotb and Icarus run in WSL; Quartus runs on Windows.
 
     python -m pytest tests sim -v
 
-or, in parallel (what CI uses):
+or, in parallel (CI runs `python -m pytest tests sim -v -n auto`):
 
     python -m pytest tests sim -q -n auto
 

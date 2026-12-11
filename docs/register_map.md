@@ -61,8 +61,10 @@ DIV=50 000 → Ts = 1 ms at 50 MHz) or once per CTRL.STEP write. Per tick:
 `x_c = plant_to_ctrl(X)`, `(U, flags) = controller(x_c, active K/XREF/UFF/UMIN/UMAX)`,
 `X = plant(X, U, DIST)`, exactly as `model.twin.run_loop`. A tick takes TICK_LATENCY + 1 cycles
 from the STEP write to the `tick_done` pulse, with
-`TICK_LATENCY = (12/N_MAC + MUL_LAT + 2) + (48 + MUL_LAT + 1) + 3` (60 for N_MAC=2,
-MUL_LAT=0). Ticks are at least TICK_LATENCY + 1 cycles apart, so in RUN mode DIV must be
+`TICK_LATENCY = LAT_C + LAT_P + 3` with
+`LAT_C = 12/N_MAC + MUL_LAT + 2 + (N_MAC >= 6 ? 1 : 0)` (the +1 is the TREE_LAT adder-tree
+register stage for N_MAC >= 6) and, for PLANT=0, `LAT_P = 48 + MUL_LAT + 1` (60 for N_MAC=2,
+MUL_LAT=0). For PLANT=1, LAT_P is the worst-case plant latency given below. Ticks are at least TICK_LATENCY + 1 cycles apart, so in RUN mode DIV must be
 ≥ TICK_LATENCY + 1 (61 by default); a tick pulse that arrives while a tick is running is
 dropped and sets STATUS.OVERRUN. A STEP written during a tick waits for it to finish.
 
