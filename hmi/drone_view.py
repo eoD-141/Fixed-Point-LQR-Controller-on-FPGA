@@ -47,6 +47,9 @@ class DroneView(pg.PlotWidget):
         self.addItem(self.legend)
         self.scene().sigMouseClicked.connect(self._clicked)
 
+    def keyPressEvent(self, ev):
+        ev.ignore()            # arrow keys etc. go to the main window, not to view scrolling
+
     def _clicked(self, ev):
         if ev.button() != pg.QtCore.Qt.LeftButton or ev.double():
             return

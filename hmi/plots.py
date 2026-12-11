@@ -19,7 +19,7 @@ class LivePlots(pg.GraphicsLayoutWidget):
         self.p_pos = self.addPlot(row=0, col=0, title="Position (m)")
         self.p_ang = self.addPlot(row=1, col=0, title="Pitch angle θ (deg)")
         self.p_thr = self.addPlot(row=2, col=0, title="Rotor thrust (N)")
-        self.p_err = self.addPlot(row=3, col=0, title="|fixed point − float| position error (m)")
+        self.p_err = self.addPlot(row=3, col=0, title="|fixed point − float| position error (m, log scale)")
         self.plots = (self.p_pos, self.p_ang, self.p_thr, self.p_err)
         for p in self.plots:
             p.showGrid(x=True, y=True, alpha=0.25)
@@ -29,7 +29,11 @@ class LivePlots(pg.GraphicsLayoutWidget):
             if p is not self.p_pos:
                 p.setXLink(self.p_pos)
         self.p_err.setLabel("bottom", "time", units="s")
-        self.p_err.setLogMode(y=True)
+        # log10 of the error on a linear axis with decade ticks: pyqtgraph's own log mode
+        # crowds the labels when the data spans less than a decade
+        ax = self.p_err.getAxis("left")
+        ax.setTickSpacing(major=1, minor=1)
+        ax.tickStrings = lambda values, scale, spacing: [f"1e{v:.0f}" for v in values]
         self.c = {
             "px": self.p_pos.plot(pen=pg.mkPen(C["px"], width=1), name="px"),
             "pz": self.p_pos.plot(pen=pg.mkPen(C["pz"], width=1), name="pz"),
@@ -75,9 +79,11 @@ class LivePlots(pg.GraphicsLayoutWidget):
         c["th"].setData(t, np.degrees(x[:, 2]))
         c["F1"].setData(t, u[:, 0])
         c["F2"].setData(t, u[:, 1])
-        err = np.maximum(np.abs(x[:, :2] - xf[:, :2]), ERR_FLOOR)
+        err = np.log10(np.maximum(np.abs(x[:, :2] - xf[:, :2]), ERR_FLOOR))
         c["ex"].setData(t, err[:, 0])
         c["ez"].setData(t, err[:, 1])
+        lo, hi = np.floor(err.min()), np.ceil(err.max())
+        self.p_err.setYRange(lo, max(hi, lo + 2), padding=0)
         self.p_pos.setXRange(max(t[-1] - window_s, 0.0), max(t[-1], window_s), padding=0)
 
     def set_overlay(self, a):

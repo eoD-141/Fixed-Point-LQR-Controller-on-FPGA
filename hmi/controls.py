@@ -196,6 +196,7 @@ class ControlPanel(QWidget):
         self.W.setRange(formats.W_MIN, formats.W_MAX)
         self.W.setValue(18)
         self.W.setSuffix(" bits")
+        self.W.setKeyboardTracking(False)
         self.W.setToolTip("Controller word length W (plant stays 32 bits)")
         self.W.valueChanged.connect(self.word_length_changed)
         self.mode = QComboBox()

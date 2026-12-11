@@ -119,14 +119,16 @@ def win(app):
 
 
 def test_main_window_runs(win):
+    win.advance(0.05)
+    assert win.engine.tick == 50
+    win.controls.speed.setCurrentIndex(4)            # 4x
+    win.advance(0.1)
+    assert win.engine.tick == 450                    # 4x keeps real time up to MAX_DT_S
     win.advance(0.5)
-    assert win.engine.tick == 200        # capped per frame
-    win.advance(0.5)
-    win.advance(0.5)
-    assert win.engine.tick == 600
+    assert win.engine.tick == 850                    # capped per frame
     win.controls.run_btn.setChecked(False)
     win.advance(0.5)
-    assert win.engine.tick == 600 and "paused" in win.status.text()
+    assert win.engine.tick == 850 and "paused" in win.status.text()
 
 
 def test_click_sets_setpoint_and_flies(win):
@@ -156,13 +158,38 @@ def test_rejected_tuning_shows_message(win):
 def test_shortcut_kick_and_nudge(win, app):
     win.show()
     QTest.qWaitForWindowExposed(win)
-    QTest.keyClick(win, Qt.Key_Right)
+    win.activateWindow()
+    win.view.setFocus()
+    app.processEvents()
+    QTest.keyClick(win.view, Qt.Key_Right)
     assert win.engine.x_ref_phys[0] == pytest.approx(0.1)
-    QTest.keyClick(win, Qt.Key_D)
+    QTest.keyClick(win.view, Qt.Key_D)
     assert win.engine._dist                # kick queued
+    QTest.keyClick(win.view, Qt.Key_Space)
+    assert not win.running
+
+
+def test_keys_stay_with_focused_widgets(win, app):
+    """Arrow keys in a spin box or on a slider edit that widget; they do not move the target."""
+    win.show()
+    QTest.qWaitForWindowExposed(win)
+    win.activateWindow()
+    c = win.controls
+    c.sp[1].setFocus()
+    app.processEvents()
+    QTest.keyClick(c.sp[1], Qt.Key_Up)
+    assert c.sp[1].value() == pytest.approx(0.1)
+    s = c.sliders["q_pos"]
+    s.setFocus()
+    app.processEvents()
+    QTest.keyClick(s, Qt.Key_Right)
+    assert s.value() == 101
+    assert win.engine.x_ref_phys[0] == 0.0
+    assert all(b.focusPolicy() == Qt.NoFocus for b in c.kick_buttons.values())
 
 
 def test_screenshot(win, tmp_path):
+    win.resize(1500, 850)                 # the default size is clamped to the (offscreen) screen
     win.view.target_clicked.emit(1.0, 0.5)
     for _ in range(20):
         win.advance(0.1)
