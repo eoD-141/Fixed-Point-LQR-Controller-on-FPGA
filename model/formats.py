@@ -17,6 +17,9 @@ the largest magnitude seen, times HEADROOM, must fit; the fraction is the
 largest one that allows that. Gains get the same headroom (host-tunable).
 Ad and Bd are fixed constants, so they get no headroom: just the largest
 fraction whose rounded value still fits.
+
+`choose(..., K=)` reruns the range analysis with the given gains, so the formats follow a
+Q/R retune (the HMI calls it on every retune; results are cached per K).
 """
 import functools
 import math
@@ -28,6 +31,9 @@ from model import gains, params, plant
 from model.fixed import QFormat
 
 HEADROOM = 2.0
+# A range-analysis run whose |state| exceeds this (m, rad, m/s, rad/s) is taken as divergent:
+# gains that are stable when linear can still diverge once the thrust clamp is active.
+DIVERGE_LIMIT = 100.0
 W_MIN, W_MAX = 8, 24
 # WP upper bound: X0/X are read and written through the 32-bit host bus (docs/register_map.md).
 # Lower bound W+2: plant_linear forms du = u - u_hover + d (three W-bit values) in WP bits.
@@ -90,13 +96,31 @@ def default_model():
     return Ad, Bd, K
 
 
-@functools.lru_cache(maxsize=1)
-def _range_maxima() -> tuple:
+def _k_key(K):
+    """Hashable cache key for a gain matrix (None = default gains). K must be finite, 2x6."""
+    if K is None:
+        return None
+    K = np.asarray(K, float)
+    if K.shape != (2, 6):
+        raise ValueError(f"K must be 2x6, got shape {K.shape}")
+    if not np.all(np.isfinite(K)):
+        raise ValueError("K must be finite")
+    return tuple(float(v) + 0.0 for v in K.ravel())     # + 0.0 maps -0.0 to 0.0
+
+
+@functools.lru_cache(maxsize=64)
+def _range_maxima(k_key=None) -> tuple:
     p = params.PARAMS
     Ad, Bd, K = default_model()
+    if k_key is not None:
+        K = np.asarray(k_key, float).reshape(2, 6)
+        rho = float(np.abs(np.linalg.eigvals(Ad - Bd @ K)).max())
+        if rho >= 1.0:
+            raise ValueError(f"closed loop with these gains is unstable "
+                             f"(spectral radius of Ad - Bd.K = {rho:.6f})")
     u_ff = p["m"] * p["g"] / 2
     state = thrust = 0.0
-    for sc in RANGE_SCENARIOS.values():
+    for name, sc in RANGE_SCENARIOS.items():
         n = sc["n"]
         d = np.zeros((n, 2))
         for k, dk in sc["dist"].items():
@@ -105,6 +129,9 @@ def _range_maxima() -> tuple:
         r = plant.simulate_float(Ad, Bd, K, np.asarray(sc["x0"], float), x_ref, n,
                                  u_ff, 0.0, p["F_max"], d=d)
         x = r["x"]
+        if not np.all(np.abs(x) <= DIVERGE_LIMIT):     # also catches NaN / inf
+            raise ValueError(f"closed loop with these gains diverges under the thrust clamp "
+                             f"(range scenario {name!r})")
         e = x[:-1] - x_ref
         v = e @ K.T                     # K.e before subtraction from u_ff
         state = max(state, np.abs(x).max(), np.abs(x_ref).max(), np.abs(e).max())
@@ -115,9 +142,10 @@ def _range_maxima() -> tuple:
             ("Bd", float(np.abs(Bd).max())))
 
 
-def range_maxima() -> dict:
-    """Largest magnitude per signal class over RANGE_SCENARIOS (no headroom applied)."""
-    return dict(_range_maxima())
+def range_maxima(K=None) -> dict:
+    """Largest magnitude per signal class over RANGE_SCENARIOS (no headroom applied), for the
+    closed loop with gains K (default: the default Q/R gains)."""
+    return dict(_range_maxima(_k_key(K)))
 
 
 def _frac_signal(maxabs: float, total: int) -> int:
@@ -140,8 +168,11 @@ def _largest_frac(fits, total: int) -> int:
     return F
 
 
-def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
+def choose(W: int, WP: int = 32, mode: str = "nearest", K=None) -> Formats:
     """Pick fraction bits for word length W (8..24) and plant width WP (W+2..32).
+
+    K (2x6, optional): the gains the controller will use. The range analysis is run with them,
+    so the gain (and state/thrust) formats follow a Q/R retune. None means the default gains.
 
     Guarantees: all fractions >= 0, FP >= FS (plant_to_ctrl shifts right),
     FK + FS >= FU (controller output shifts right) and FB + FU <= FA + FP
@@ -154,10 +185,15 @@ def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
         raise ValueError(f"WP must be in W+2..{WP_MAX} = {W + 2}..{WP_MAX}, got {WP}")
     if mode not in ("nearest", "trunc"):
         raise ValueError(f"unknown rounding mode {mode!r}")
-    m = range_maxima()
-    FS = _frac_signal(m["state"], W)
-    FK = _frac_signal(m["gain"], W)
-    FU = _frac_signal(m["thrust"], W)
+    m = range_maxima(K)
+    try:
+        FS = _frac_signal(m["state"], W)
+        FK = _frac_signal(m["gain"], W)
+        FU = _frac_signal(m["thrust"], W)
+    except ValueError:
+        big = max(("state", "gain", "thrust"), key=lambda k: m[k])
+        raise ValueError(f"{big} range {m[big]:.3g} (x{HEADROOM:g} headroom) does not fit "
+                         f"{W}-bit words") from None
     FP = _frac_signal(m["state"], WP)
     FA = _frac_const(m["Ad"], WP)
     FB = min(_frac_const(m["Bd"], WP), FA + FP - FU)
