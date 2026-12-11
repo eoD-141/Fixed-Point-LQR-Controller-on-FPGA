@@ -6,9 +6,9 @@ A fixed-point LQR controller for a planar quadrotor, written in Verilog-2001 for
 
 ## Status
 
-Plan 1 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests.
+Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests. The default build compiles in Quartus Prime 25.1std Lite for the DE10-Lite and meets the 50 MHz clock (setup slack +1.074 ns, Fmax 52.84 MHz, 5,391 logic elements, 12 of 288 9-bit multipliers); see [docs/results/quartus_default.md](docs/results/quartus_default.md). Plan 2 of 4 (HMI live mode): a desktop HMI (`python -m hmi`) flies the drone on the bit-exact twin with click-to-set targets, kicks, Q/R retuning (formats follow the gains), word-length and rounding selectors and CSV export; see [docs/hmi.md](docs/hmi.md). Plan 3 of 4 (HMI RTL mode): *Run in RTL* replays the recent flight through the Verilog with cocotb, overlays the RTL traces and checks them tick by tick against the twin.
 
-Plan 4 (nonlinear plant and word-length study), on branch `feature/nonlinear-plant-fxp-study`: a nonlinear plant with a CORDIC sin/cos, selectable at build time; independent plant and controller rounding; a pipelined adder tree in the core; parallel-safe cocotb tests; the code for the fixed-point word-length study; and a Quartus configuration sweep script. The word-length study has not been run yet, and the Quartus project has not been compiled yet, so there are no study, synthesis or timing results. The HMI comes from a separate plan.
+Plan 4 of 4 (nonlinear plant and word-length study): a nonlinear plant with a CORDIC sin/cos, selectable at build time; independent plant and controller rounding; a pipelined adder tree in the core; parallel-safe cocotb tests; the fixed-point word-length study with results in [docs/results/fxp_study.md](docs/results/fxp_study.md); and a Quartus configuration sweep script.
 
 ## Layout
 
@@ -20,10 +20,11 @@ Plan 4 (nonlinear plant and word-length study), on branch `feature/nonlinear-pla
 | `tests/` | pytest tests of the model and project files |
 | `sim/` | cocotb RTL tests with pytest runners; `sim/vectors/` holds generated vectors |
 | `quartus/` | Quartus project for the DE10-Lite (see `quartus/README.md`) |
-| `docs/` | Register map, results (`docs/results/`), design spec and plans |
+| `docs/` | Register map, results (`docs/results/`), design spec, implementation plans, HMI guide (`hmi.md`) |
 | `matlab/` | MATLAB reference scripts |
+| `hmi/` | Desktop HMI (PySide6 + pyqtgraph): engine on the twin, drone view, plots, controls |
 
-Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), [implementation plan](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md), [register map](docs/register_map.md).
+Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), implementation plans [1](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md), [2](docs/superpowers/plans/2026-12-11-hmi-live-mode.md), [3](docs/superpowers/plans/2026-12-11-hmi-rtl-mode.md) and [4](docs/superpowers/plans/2026-12-11-nonlinear-plant-and-fxp-study.md), [HMI guide](docs/hmi.md), [register map](docs/register_map.md).
 
 ## Setup (WSL, Ubuntu)
 
@@ -31,6 +32,7 @@ Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture
     python3 -m venv .venv
     . .venv/bin/activate
     pip install -r requirements.txt
+    pip install -r requirements-hmi.txt     # for the HMI only
 
 Python, cocotb and Icarus run in WSL; Quartus runs on Windows.
 
@@ -67,11 +69,11 @@ Controller rounding (`ROUND`, `--mode`) and plant rounding (`PROUND`, `--pmode`)
     pip install -r requirements-study.txt
     python scripts/fxp_study.py --jobs 4 --rtl --out docs/results/fxp_study
 
-Options: `--W`, `--modes`, `--plants` restrict the grid; `--rtl` also runs the RTL bit-exactness sweep (pytest, `sim/test_study_rtl.py`). Output goes to `docs/results/fxp_study/` (`results.csv`, `baseline.csv`, plots) and `docs/results/fxp_study.md`. The findings text in that file lives between the `FINDINGS` markers and is written by hand; re-runs preserve it. The study has not been run yet, so no results are reported here.
+Options: `--W`, `--modes`, `--plants` restrict the grid; `--rtl` also runs the RTL bit-exactness sweep (pytest, `sim/test_study_rtl.py`). Output goes to `docs/results/fxp_study/` (`results.csv`, `baseline.csv`, plots) and `docs/results/fxp_study.md`. The findings text in that file lives between the `FINDINGS` markers and is written by hand; re-runs preserve it. Results: [docs/results/fxp_study.md](docs/results/fxp_study.md).
 
 ## Build in Quartus
 
-See [quartus/README.md](quartus/README.md). The compile has not been run yet; once it has, the results go in [docs/results/quartus_default.md](docs/results/quartus_default.md).
+See [quartus/README.md](quartus/README.md). Results of the default build are in [docs/results/quartus_default.md](docs/results/quartus_default.md).
 
 `scripts/quartus_sweep.py` compiles a grid of (W, N_MAC, PLANT) configurations and collects the fit and timing summaries into `docs/results/quartus_sweep.csv`; run it on the machine with Quartus (see [docs/results/quartus_sweep.md](docs/results/quartus_sweep.md)). `--dry-run` only prepares the directories and prints the commands.
 

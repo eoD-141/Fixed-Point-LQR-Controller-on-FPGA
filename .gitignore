@@ -16,4 +16,5 @@ quartus/*.rpt
 quartus/*.summary
 quartus/c5_pin_model_dump.txt
 .superpowers/
+.venv/
 build/
