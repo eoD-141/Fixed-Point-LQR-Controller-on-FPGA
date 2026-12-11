@@ -1,0 +1,234 @@
+#!/usr/bin/env python
+"""Controller word-length study driver (model.study).
+
+    python scripts/fxp_study.py [--W 8 ... 24] [--modes nearest trunc] [--plants linear nonlinear]
+                                [--jobs N] [--rtl] --out docs/results/fxp_study
+
+Writes <out>/results.csv, <out>/*.png and <out>.md (tables only; the findings text is
+maintained by hand between the FINDINGS markers and is preserved on re-runs). Needs
+matplotlib (requirements-study.txt) for the plots.
+"""
+import argparse
+import csv
+import multiprocessing as mp
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from model import study  # noqa: E402
+
+COLUMNS = ["W", "mode", "plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
+           "ss_rms_theta", "converged", "flags", "plant_sat_ticks"]
+BASE_COLUMNS = ["plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
+                "ss_rms_theta", "converged", "plant_sat_ticks"]
+F_BEGIN, F_END = "<!-- FINDINGS-BEGIN -->", "<!-- FINDINGS-END -->"
+
+
+def _job(args):
+    return study.run_one(*args)
+
+
+def _base_job(args):
+    return study.plant_only_baseline(*args)
+
+
+def _fmt(v):
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        return "inf" if v == float("inf") else f"{v:.3g}"
+    return str(v)
+
+
+def _table(header, rows):
+    out = ["| " + " | ".join(header) + " |", "|" + "|".join("---" for _ in header) + "|"]
+    out += ["| " + " | ".join(_fmt(c) for c in r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def min_converging(rows, plant, mode, scenario):
+    """(lowest W from which every larger tested W converges, lowest single W that converged)."""
+    pts = sorted((r["W"], r["converged"]) for r in rows
+                 if (r["plant"], r["mode"], r["scenario"]) == (plant, mode, scenario))
+    stable = None
+    for W, ok in reversed(pts):
+        if not ok:
+            break
+        stable = W
+    first = next((W for W, ok in pts if ok), None)
+    return stable, first
+
+
+def plot_rms(rows, Ws, modes, plants, path):
+    scs = list(study.STUDY_SCENARIOS)
+    fig, axes = plt.subplots(1, len(scs), figsize=(4 * len(scs), 3.8), sharey=True)
+    for ax, sc in zip(axes, scs):
+        for plant in plants:
+            for mode in modes:
+                pts = sorted((r["W"], r["rms_pos"]) for r in rows
+                             if (r["plant"], r["mode"], r["scenario"]) == (plant, mode, sc)
+                             and r["rms_pos"] != float("inf"))
+                if pts:  # exact zeros are drawn at the 1e-9 floor
+                    ax.plot([w for w, _ in pts], [max(v, 1e-9) for _, v in pts], marker="o",
+                            ms=3, ls="-" if plant == "linear" else "--", label=f"{plant}/{mode}")
+        ax.set_yscale("log")
+        ax.set_title(sc)
+        ax.set_xlabel("controller word length W (bits)")
+        ax.grid(True, which="both", alpha=0.3)
+    axes[0].set_ylabel("RMS position error vs float (m); 0 drawn at 1e-9")
+    axes[0].legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
+def plot_theta(rows, plants, modes, out):
+    """theta(t) of large_angle, linear vs nonlinear, at W=18 and at the smallest converging W."""
+    if "nearest" not in modes:
+        return []
+    cand = [min_converging(rows, p, "nearest", "large_angle")[0] for p in plants]
+    cand = [c for c in cand if c is not None]
+    Wlo = max(cand) if cand else None  # smallest W at which every plotted plant converges
+    made = []
+    for tag, W in (("W18", 18), ("Wmin", Wlo)):
+        if W is None or (tag == "Wmin" and W == 18):
+            continue
+        fig, ax = plt.subplots(figsize=(6, 3.6))
+        for plant in plants:
+            s = study.simulate(W, "nearest", plant, "large_angle")
+            t = [k * 1e-3 for k in range(len(s["x_fx"]))]
+            ax.plot(t, s["x_fx"][:, 2], label=f"{plant} fixed")
+            ax.plot(t, s["x_fl"][:, 2], ls=":", label=f"{plant} float")
+        ax.set_xlabel("t (s)")
+        ax.set_ylabel("theta (rad)")
+        ax.set_title(f"large_angle, W={W}, nearest")
+        ax.set_xlim(0, 1.0)
+        ax.grid(True, alpha=0.3)
+        ax.legend(fontsize=8)
+        fig.tight_layout()
+        path = out / f"theta_large_angle_{tag}.png"
+        fig.savefig(path, dpi=110)
+        plt.close(fig)
+        made.append((path.name, W))
+    return made
+
+
+def run_rtl(jobs):
+    env = dict(os.environ, LQR_SWEEP="1")
+    r = subprocess.run([sys.executable, "-m", "pytest", "sim/test_study_rtl.py", "-q", "-n", str(jobs)],
+                       cwd=ROOT, env=env, capture_output=True, text=True)
+    tail = [ln for ln in r.stdout.strip().splitlines() if ln.strip()][-1:]
+    return r.returncode == 0, (tail[0] if tail else "(no output)")
+
+
+def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_findings):
+    scs = list(study.STUDY_SCENARIOS)
+    L = ["# Controller word-length study (W = %d to %d bits)" % (min(Ws), max(Ws)), "",
+         "Generated by `python scripts/fxp_study.py` from `%s/results.csv` (%d rows). "
+         "Everything outside the findings section is regenerated; numbers there come only from "
+         "these tables." % (out.name, len(rows)), "",
+         "Setup: controller word length W swept over %s; plant word length WP=32; plant rounding "
+         "nearest; controller rounding modes %s; plants %s; %d scenarios x %d ticks (Ts = 1 ms). "
+         "Fixed-point runs use the bit-exact twin (`model/twin.py`, `model/twin_nl.py`) and are "
+         "compared with the float closed loop of the *same* plant and discretisation. "
+         "Errors are fixed minus float physical state, per tick; `rms_pos` is the RMS of "
+         "hypot(dpx, dpz) in m, `rms_theta` the RMS of dtheta in rad; `ss_rms_theta` is the "
+         "RMS of theta itself (not minus float) over the last %d ticks; `converged` means "
+         "|px-ref|, |pz-ref| < %.2f m and |theta| < %.2f rad at the final tick (physical ref). "
+         "Scenario values that do not fit a format saturate instead of failing." %
+         (", ".join(map(str, Ws)), ", ".join(modes), ", ".join(plants), len(scs), study.N_TICKS,
+          study.SS_TICKS, study.CONV_POS, study.CONV_THETA), "",
+         "Resource and timing (Quartus) results are not part of this study; they come from "
+         "`scripts/quartus_sweep.py` (Task 9), run on the owner's PC.", ""]
+    L += ["## Minimum converging W", "",
+          "`stable` = lowest W from which every larger tested W converges; `lowest` = lowest "
+          "single tested W that converged (`-` = none).", ""]
+    rws = []
+    for p in plants:
+        for m in modes:
+            for sc in scs:
+                st, fi = min_converging(rows, p, m, sc)
+                rws.append([p, m, sc, st if st is not None else "-", fi if fi is not None else "-"])
+    L += [_table(["plant", "mode", "scenario", "stable", "lowest"], rws), ""]
+    L += ["## RMS error vs W", "",
+          "RMS position error (m) against the float closed loop, one table per scenario "
+          "(plot: `%s/rms_pos_vs_W.png`). Further metrics for every point are in results.csv." %
+          out.name, ""]
+    for sc in scs:
+        cols = [(p, m) for p in plants for m in modes]
+        hdr = ["W"] + [f"{p}/{m}" for p, m in cols]
+        by = {(r["W"], r["plant"], r["mode"]): r["rms_pos"] for r in rows if r["scenario"] == sc}
+        L += [f"### {sc}", "", _table(hdr, [[W] + [by.get((W, p, m), "-") for p, m in cols]
+                                              for W in Ws]), ""]
+    L += ["![RMS position error vs W](%s/rms_pos_vs_W.png)" % out.name, ""]
+    for name, W in plots:
+        L += [f"![large_angle theta, W={W}]({out.name}/{name})", ""]
+    L += ["## Plant-only baseline", "",
+          "Float controller driving the integer plant (WP=32), so the quantisation of the plant "
+          "alone; metrics against the float closed loop of the same plant (thrust rounded to the "
+          "W=24 thrust format).", ""]
+    L += [_table(BASE_COLUMNS, [[b[c] for c in BASE_COLUMNS] for b in base]), ""]
+    if rtl is not None:
+        L += ["## RTL bit-exactness sweep", "",
+              "`LQR_SWEEP=1 pytest sim/test_study_rtl.py`: closed-loop RTL vs twin, every tick, "
+              "W = 8..24 x PLANT in (0, 1): **%s**. pytest: `%s`." %
+              ("PASS" if rtl[0] else "FAIL", rtl[1]), ""]
+    else:
+        L += ["## RTL bit-exactness sweep", "",
+              "Not run in this invocation (`--rtl` not given).", ""]
+    L += [F_BEGIN, old_findings or "## Findings\n\n(none written yet)", F_END, ""]
+    mdpath.write_text("\n".join(L))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--W", nargs="+", type=int, default=list(range(8, 25)))
+    ap.add_argument("--modes", nargs="+", choices=study.MODES, default=list(study.MODES))
+    ap.add_argument("--plants", nargs="+", choices=study.PLANTS, default=list(study.PLANTS))
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--rtl", action="store_true")
+    ap.add_argument("--out", type=Path, required=True)
+    a = ap.parse_args(argv)
+    out = a.out if a.out.is_absolute() else Path.cwd() / a.out
+    out.mkdir(parents=True, exist_ok=True)
+    mdpath = out.parent / (out.name + ".md")
+    Ws = sorted(set(a.W))
+    grid = [(W, m, p, s) for p in a.plants for m in a.modes for s in study.STUDY_SCENARIOS
+            for W in Ws]
+    bgrid = [(p, s) for p in a.plants for s in study.STUDY_SCENARIOS]
+    with mp.Pool(max(1, a.jobs)) as pool:
+        rows = pool.map(_job, grid, chunksize=1)
+        base = pool.map(_base_job, bgrid, chunksize=1)
+    rows.sort(key=lambda r: (r["plant"], r["mode"], r["scenario"], r["W"]))
+    with open(out / "results.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    with open(out / "baseline.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=BASE_COLUMNS)
+        w.writeheader()
+        w.writerows([{c: b[c] for c in BASE_COLUMNS} for b in base])
+    plot_rms(rows, Ws, a.modes, a.plants, out / "rms_pos_vs_W.png")
+    plots = plot_theta(rows, a.plants, a.modes, out)
+    rtl = run_rtl(max(1, a.jobs)) if a.rtl else None
+    old = None
+    if mdpath.exists():
+        m = re.search(re.escape(F_BEGIN) + r"\n(.*?)\n" + re.escape(F_END), mdpath.read_text(), re.S)
+        old = m.group(1) if m else None
+    build_md(rows, base, Ws, a.modes, a.plants, plots, rtl, out, mdpath, old)
+    print(f"wrote {out / 'results.csv'} ({len(rows)} rows) and {mdpath}")
+    return 0 if rtl is None or rtl[0] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
