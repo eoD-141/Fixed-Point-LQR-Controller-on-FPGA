@@ -116,7 +116,7 @@ def _srcs(*names):
 
 
 @pytest.mark.parametrize("in_w,shift,out_w,rnd", [(39, 14, 18, 1), (39, 14, 18, 0), (19, 4, 8, 1), (51, 20, 24, 1),
-                                                   (20, 0, 20, 1), (20, 0, 8, 0)])
+                                                   (20, 0, 20, 1), (20, 0, 8, 0), (18, 4, 20, 1), (24, 6, 18, 1)])
 def test_round_sat_runner(in_w, shift, out_w, rnd):
     from conftest import build_and_test
     build_and_test("fxp_round_sat", _srcs("fxp_round_sat"),
