@@ -29,7 +29,8 @@ MAX_CYCLES = 100
 
 
 def _gen_dir(W):
-    return ROOT / "sim" / f"sim_build_lqr_gen_W{W}"
+    from conftest import gen_dir
+    return gen_dir(W)
 
 
 def _params():
@@ -252,9 +253,8 @@ async def latency(dut):
 @pytest.mark.parametrize("n_mac", [1, 2, 3, 6, 12])
 def test_lqr_core_runner(n_mac, W):
     from conftest import build_and_test
-    from model import gen_params
-    gdir = _gen_dir(W)
-    f, _ = gen_params.main(W=W, out_vh=gdir / "lqr_params.vh", out_json=gdir / "default.json")
+    from conftest import gen_params_for
+    gdir, f = gen_params_for(W)
     mul_lat = 1 if (n_mac, W) in ((3, 18), (1, 24)) else 0
     if (n_mac, W) == (6, 24):
         mul_lat = 2
@@ -267,9 +267,8 @@ def test_lqr_core_runner(n_mac, W):
 def test_lqr_core_trunc_runner():
     """Truncating rounding mode at the default width."""
     from conftest import build_and_test
-    from model import gen_params
-    gdir = _gen_dir(18)
-    f, _ = gen_params.main(W=18, out_vh=gdir / "lqr_params.vh", out_json=gdir / "default.json")
+    from conftest import gen_params_for
+    gdir, f = gen_params_for(18)
     build_and_test("lqr_core", ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v"],
                    {"W": 18, "FS": f.FS, "FK": f.FK, "FU": f.FU, "N_MAC": 2, "ROUND": 0,
                     "MUL_LAT": 0},
