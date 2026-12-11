@@ -98,6 +98,13 @@ def _fin(x) -> float:
     return x if math.isfinite(x) else math.inf
 
 
+def _converged(x, x_ref) -> bool:
+    """Final-tick convergence criterion (also applied to the float reference)."""
+    with np.errstate(all="ignore"):
+        return bool(abs(x[-1, 0] - x_ref[0]) < CONV_POS and abs(x[-1, 1] - x_ref[1]) < CONV_POS
+                    and abs(x[-1, 2]) < CONV_THETA)
+
+
 def _metrics(x, ref, x_ref, ticks_flags):
     """Metrics of the physical state trace x (n rows, before each tick) vs the float trace ref
     (None for the plant-only baseline's own metrics: then only absolute metrics are filled)."""
@@ -111,9 +118,10 @@ def _metrics(x, ref, x_ref, ticks_flags):
             "max_pos": _fin(pos.max()),
             "max_theta": _fin(np.abs(th).max()),
             "ss_rms_theta": _fin(np.sqrt(np.mean(x[-SS_TICKS:, 2] ** 2))),
-            "converged": bool(abs(x[-1, 0] - x_ref[0]) < CONV_POS
-                              and abs(x[-1, 1] - x_ref[1]) < CONV_POS
-                              and abs(x[-1, 2]) < CONV_THETA),
+            "converged": _converged(x, x_ref),
+            # float reference of the same plant: does the float LQR loop itself settle?
+            "float_converged": _converged(ref, x_ref),
+            "float_max_abs": _fin(np.abs(ref).max()),
             "flags": int(np.bitwise_or.reduce(ticks_flags)),
             "plant_sat_ticks": int(sum(1 for fl in ticks_flags if fl & twin.FLAG_PLANT_SAT)),
         }
@@ -135,7 +143,8 @@ def simulate(W, mode, plant_name, scenario):
 
 def run_one(W: int, mode: str, plant: str, scenario: str) -> dict:
     """One grid point; see the module docstring. Keys: W, mode, plant, scenario, rms_pos,
-    rms_theta, max_pos, max_theta, ss_rms_theta, converged, flags, plant_sat_ticks."""
+    rms_theta, max_pos, max_theta, ss_rms_theta, converged, float_converged, float_max_abs (max |state| of
+    the float run, all states), flags, plant_sat_ticks."""
     s = simulate(W, mode, plant, scenario)
     m = _metrics(s["x_fx"], s["x_fl"], STUDY_SCENARIOS[scenario]["x_ref"], s["flags"])
     return {"W": W, "mode": mode, "plant": plant, "scenario": scenario, **m}
