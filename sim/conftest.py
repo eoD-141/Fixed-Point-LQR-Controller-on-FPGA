@@ -12,15 +12,17 @@ for _p in (str(ROOT), str(SIM_DIR)):
         sys.path.insert(0, _p)
 
 
-def _build_dir(toplevel, parameters, includes=()):
+def _build_dir(toplevel, parameters, includes=(), test_module="", testcase=None):
     """Build dir for (toplevel, HDL parameters, resolved include list).
 
     The include list is part of the key so two tests with the same HDL parameters but
-    different generated headers never share (and overwrite) a build dir.
+    different generated headers never share (and overwrite) a build dir; likewise the test
+    module and testcase, so runners differing only in those never collide under xdist.
     """
     parameters = dict(parameters or {})
     tag = "_".join(f"{k}{v}" for k, v in sorted(parameters.items()))
-    inc = "|".join(str(Path(p).resolve()) for p in includes)
+    inc = "|".join([str(Path(p).resolve()) for p in includes]
+                   + [str(test_module), repr(testcase)])
     if len(tag) > 60:
         tag = hashlib.sha1(tag.encode()).hexdigest()[:12]
     return SIM_DIR / f"sim_build_{toplevel}_{tag}_i{hashlib.sha1(inc.encode()).hexdigest()[:8]}"
@@ -43,7 +45,7 @@ def build_and_test(toplevel, sources, parameters, test_module, includes=None, te
 
     parameters = dict(parameters or {})
     inc = [str(_abs(p)) for p in (includes or [])] + [str(ROOT / "rtl" / "gen")]
-    build_dir = _build_dir(toplevel, parameters, inc)
+    build_dir = _build_dir(toplevel, parameters, inc, test_module, testcase)
     # per-config default.json lives next to the generated header (first include that has one)
     gen_dirs = [d for d in inc if (Path(d) / "default.json").is_file()]
 
@@ -93,13 +95,10 @@ def gen_params_for(W, WP=32, mode="nearest", pmode="nearest"):
     """Regenerate lqr_params.vh + default.json for the config into gen_dir(...).
 
     Returns (gdir, Formats). Pass `includes=[gdir]` to build_and_test so the per-config
-    header shadows the committed W=18 one in rtl/gen. `pmode` is accepted for the dir key
-    but only "nearest" is supported until Formats gains a plant rounding mode (Task 2).
+    header shadows the committed W=18 one in rtl/gen.
     """
     from model import gen_params
-    if pmode != "nearest":
-        raise NotImplementedError("pmode != 'nearest' needs Formats.pmode (Plan 4 Task 2)")
     gdir = gen_dir(W, WP, mode, pmode)
-    f, _ = gen_params.main(W=W, WP=WP, mode=mode,
+    f, _ = gen_params.main(W=W, WP=WP, mode=mode, pmode=pmode,
                            out_vh=gdir / "lqr_params.vh", out_json=gdir / "default.json")
     return gdir, f

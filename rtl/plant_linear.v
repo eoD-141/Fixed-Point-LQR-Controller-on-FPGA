@@ -5,7 +5,8 @@
 //   x_i'   = sat_WP(round_shift(acc_i, FA))            frac FP
 //
 // Formats (signed two's complement): x  Q(WP).FP;  Ad  Q(WP).FA;  Bd  Q(WP).FB;
-// u, d  Q(W).FU.  ROUND=1: round half toward +inf, 0: floor.
+// u, d  Q(W).FU.  ROUND=1: round half toward +inf, 0: floor (the plant
+// mode, `LQR_PROUND, independent of the controller's `LQR_ROUND).
 //
 // Ad, Bd and u_hover are constants taken from lqr_params.vh (`LQR_AD, `LQR_BD, and `LQR_UHOVER
 // through the lqr_system wiring), not bus-loadable. The parameters W, WP, FP, FA, FB, FU, ROUND
@@ -51,7 +52,7 @@ module plant_linear #(
     parameter FA      = `LQR_FA,
     parameter FB      = `LQR_FB,
     parameter FU      = `LQR_FU,
-    parameter ROUND   = `LQR_ROUND,
+    parameter ROUND   = `LQR_PROUND,
     parameter MUL_LAT = 0
 ) (
     input                 clk,
@@ -79,7 +80,7 @@ module plant_linear #(
     // synthesis translate_off
     initial begin
         if (W != `LQR_W || WP != `LQR_WP || FP != `LQR_FP || FA != `LQR_FA || FB != `LQR_FB
-            || FU != `LQR_FU || ROUND != `LQR_ROUND)
+            || FU != `LQR_FU || ROUND != `LQR_PROUND)
             $display("plant_linear: ERROR parameters differ from lqr_params.vh");
         if (SHB < 0)
             $display("plant_linear: ERROR FA+FP-FB-FU=%0d must be >= 0", SHB);

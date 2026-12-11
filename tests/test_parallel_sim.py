@@ -1,4 +1,5 @@
 """Parallel-safety of the simulation setup (generated headers, build dirs)."""
+import json
 import sys
 import threading
 from pathlib import Path
@@ -65,10 +66,11 @@ def test_parallel_gen_no_torn_reads(tmp_path):
     assert sorted(x.name for x in tmp_path.iterdir()) == ["default.json", "lqr_params.vh"]
 
 
-def test_gen_params_for_rejects_non_nearest_pmode():
-    import pytest
-    with pytest.raises(NotImplementedError):
-        simconf.gen_params_for(12, pmode="trunc")
+def test_gen_params_for_forwards_pmode():
+    gdir, f = simconf.gen_params_for(8, pmode="trunc")
+    assert f.pmode == "trunc" and f.mode == "nearest"
+    assert "`define LQR_PROUND 0" in (gdir / "lqr_params.vh").read_text()
+    assert json.loads((gdir / "default.json").read_text())["formats"]["pmode"] == "trunc"
 
 
 def test_build_dir_differs_by_includes(tmp_path):
@@ -78,3 +80,12 @@ def test_build_dir_differs_by_includes(tmp_path):
     assert a != b
     assert a == simconf._build_dir("lqr_core", params, [tmp_path / "a"])
     assert a.parent == simconf.SIM_DIR
+
+
+def test_build_dir_differs_by_module_and_testcase(tmp_path):
+    params, inc = {"W": 18}, [tmp_path]
+    base = simconf._build_dir("lqr_system", params, inc, "test_a", ["x"])
+    assert base == simconf._build_dir("lqr_system", params, inc, "test_a", ["x"])
+    assert base != simconf._build_dir("lqr_system", params, inc, "test_b", ["x"])
+    assert base != simconf._build_dir("lqr_system", params, inc, "test_a", ["y"])
+    assert base != simconf._build_dir("lqr_system", params, inc, "test_a", None)

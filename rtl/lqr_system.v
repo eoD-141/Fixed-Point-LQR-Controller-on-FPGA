@@ -38,7 +38,8 @@ module lqr_system #(
     parameter FP      = `LQR_FP,
     parameter FA      = `LQR_FA,
     parameter FB      = `LQR_FB,
-    parameter ROUND   = `LQR_ROUND,
+    parameter ROUND   = `LQR_ROUND,     // controller + plant_to_ctrl rounding
+    parameter PROUND  = `LQR_PROUND,    // plant rounding
     parameter N_MAC   = 2,
     parameter MUL_LAT = 0,
     parameter DIV     = 50000
@@ -145,7 +146,7 @@ module lqr_system #(
         .umin(umin), .umax(umax),
         .busy(c_busy), .done(c_done), .u_flat(u_flat), .flags(c_flags));
 
-    plant_linear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(ROUND),
+    plant_linear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(PROUND),
                    .MUL_LAT(MUL_LAT)) u_plant (
         .clk(clk), .rst(sys_rst), .start(plant_start), .load(load_ack),
         .x_init_flat(x0_flat), .u_flat(u_flat), .uhover_flat(UHOVER), .d_flat(d_flat),

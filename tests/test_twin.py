@@ -325,3 +325,29 @@ def test_twin_rejects_out_of_range_inputs():
     # limits themselves are accepted
     twin.ctrl_step([over - 1] * 6, [-over] * 6, c, f)
     twin.plant_to_ctrl([over_p - 1] * 6, f)
+
+
+def test_mode_pmode_independent():
+    import random
+    f = formats.choose(18)
+    c = twin.make_consts(f, AD, BD, K, P)
+    ft = dataclasses.replace(f, mode="trunc")
+    fp = dataclasses.replace(f, pmode="trunc")
+    rng = random.Random(1)
+    differs = False
+    for _ in range(50):
+        x = [rng.randint(-(1 << 24), 1 << 24) for _ in range(6)]
+        u = [rng.randint(0, c.u_max) for _ in range(2)]
+        d = [rng.randint(-500, 500) for _ in range(2)]
+        ref = twin.plant_step(x, u, d, c, f)
+        assert twin.plant_step(x, u, d, c, ft) == ref          # controller mode: no effect
+        differs |= twin.plant_step(x, u, d, c, fp) != ref      # plant mode: effect
+    assert differs
+
+
+def test_choose_pmode():
+    f, ft = formats.choose(18), formats.choose(18, pmode="trunc")
+    assert ft.pmode == "trunc" and f.pmode == "nearest"
+    assert dataclasses.replace(ft, pmode="nearest") == f
+    with pytest.raises(ValueError):
+        formats.choose(18, pmode="bogus")

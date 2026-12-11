@@ -135,7 +135,8 @@ def build_setup():
     data = json.loads((gen_default_json_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
-                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"])
+                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"],
+                pmode=fm.get("pmode", "nearest"))
     c = twin.Consts(K=data["K"], Ad=data["Ad"], Bd=data["Bd"], u_ff=data["u_ff"],
                     u_hover=data["u_hover"], u_min=data["u_min"], u_max=data["u_max"])
     return p, f, c
