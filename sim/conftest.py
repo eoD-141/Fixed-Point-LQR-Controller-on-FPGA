@@ -19,6 +19,7 @@ def build_and_test(toplevel, sources, parameters, test_module, includes=None, te
     before the default rtl/gen. Each (toplevel, parameters) pair gets its own build dir.
     `testcase` optionally restricts the cocotb tests run (name or list of names).
     The parameters are also exported to the cocotb test as JSON in env LQR_PARAMS.
+    Returns the path of the results XML.
     """
     from cocotb_tools.runner import get_runner
 
@@ -44,7 +45,7 @@ def build_and_test(toplevel, sources, parameters, test_module, includes=None, te
         build_args=["-g2005"],
         timescale=("1ns", "1ps"),
     )
-    runner.test(
+    return runner.test(
         hdl_toplevel=toplevel,
         test_module=test_module,
         testcase=testcase,
