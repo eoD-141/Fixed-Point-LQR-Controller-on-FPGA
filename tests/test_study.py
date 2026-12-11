@@ -12,7 +12,8 @@ from model import study
 ROOT = Path(__file__).resolve().parent.parent
 METRICS = ("rms_pos", "rms_theta", "max_pos", "max_theta", "ss_rms_theta")
 KEYS = {"W", "mode", "plant", "scenario", *METRICS, "converged", "float_converged",
-        "float_max_abs", "flags", "plant_sat_ticks"}
+        "float_max_abs", "flags", "plant_sat_ticks", "bounded", "ff_only_pz_offset",
+        "ff_only_converged"}
 
 
 def test_scenarios_defined():
@@ -91,3 +92,41 @@ def test_cli_float_divergent_section(tmp_path):
     assert "large_step" in sec and "float_max_abs" in sec
     mc = md.split("## Minimum converging W")[1].split("\n## ")[0]
     assert "large_step" not in mc and "step_xz" in mc
+
+
+def test_ff_quant_only_separates_feedforward_effect():
+    lin = study.ff_quant_only(8, "linear", "hover_offset")
+    nl = study.ff_quant_only(8, "nonlinear", "hover_offset")
+    assert abs(lin["pz_offset"]) < 1e-4 and lin["converged"] is True
+    assert abs(nl["pz_offset"]) > abs(lin["pz_offset"]) and abs(nl["pz_offset"]) > 0.01
+    assert nl["converged"] is False
+    hi = study.ff_quant_only(24, "nonlinear", "hover_offset")
+    assert abs(hi["pz_offset"]) < 1e-4 and hi["converged"] is True
+
+
+def test_bounded_flag():
+    ok = study.run_one(18, "nearest", "linear", "step_xz")
+    assert ok["bounded"] is True
+    lo = study.run_one(8, "nearest", "linear", "hover_offset")
+    assert lo["bounded"] is True  # offset / limit cycle: not converged is not unstable
+
+
+def test_report_logic_without_matplotlib(tmp_path, monkeypatch):
+    """Importing scripts/fxp_study.py and building the report must not need matplotlib."""
+    monkeypatch.setitem(sys.modules, "matplotlib", None)  # any import of it now raises
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import fxp_study
+    rows = [study.run_one(W, "nearest", "linear", sc) for W in (12, 18)
+            for sc in study.STUDY_SCENARIOS]
+    assert fxp_study.min_converging(rows, "linear", "nearest", "step_xz")[0] is not None
+    assert fxp_study.float_diverged_pairs(rows) == {}
+    base = [study.plant_only_baseline("linear", sc) for sc in study.STUDY_SCENARIOS]
+    out = tmp_path / "fxp_study"
+    out.mkdir()
+    md = tmp_path / "fxp_study.md"
+    fxp_study.build_md(rows, base, [12, 18], ["nearest"], ["linear"], [], None, out, md,
+                       "## Findings\n\nkept")
+    txt = md.read_text()
+    assert "settled within 0.02 m / 0.02 rad at the end of the run" in txt
+    assert "quantization of u_ff cancels" in txt and "ff_only_pz_offset" in txt
+    assert "kept" in txt and "Minimum converging W" in txt
