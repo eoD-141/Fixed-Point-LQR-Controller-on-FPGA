@@ -6,3 +6,12 @@ results.xml
 *.vcd
 *.fst
 *.result.xml
+# Quartus
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/*.qws
+quartus/*.qdf
+quartus/*.rpt
+quartus/*.summary
+quartus/c5_pin_model_dump.txt

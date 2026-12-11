@@ -11,7 +11,9 @@
 `include "lqr_params.vh"
 module de10lite_top #(
     parameter CLKS_PER_BIT = 434,
-    parameter DIV          = 50000
+    parameter DIV          = 50000,
+    parameter N_MAC        = 2,     // MAC units in lqr_core (1,2,3,6,12)
+    parameter MUL_LAT      = 0      // register stages per multiplier (timing fallback: 1)
 ) (
     input         MAX10_CLK1_50,
     input  [1:0]  KEY,
@@ -57,7 +59,7 @@ module de10lite_top #(
         .clk(clk), .rst(rst), .rx(rx), .tx(tx),
         .addr(addr), .wdata(wdata), .we(we), .re(re), .rdata(rdata));
 
-    lqr_system #(.DIV(DIV)) u_sys (
+    lqr_system #(.DIV(DIV), .N_MAC(N_MAC), .MUL_LAT(MUL_LAT)) u_sys (
         .clk(clk), .rst(rst), .addr(addr), .wdata(wdata), .we(we), .re(re), .rdata(rdata),
         .tick_done(tick_done), .status_o(status), .x_flat_o(x_flat));
 
