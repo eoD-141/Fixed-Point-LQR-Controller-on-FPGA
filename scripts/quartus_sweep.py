@@ -14,7 +14,9 @@ executable or its directory) or from PATH.
 import argparse
 import csv
 import itertools
+import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -139,11 +141,27 @@ def _read(p: Path):
     return p.read_text(errors="replace") if p.is_file() else ""
 
 
+def shell_quote(args) -> str:
+    """Command line for printing, quoted so it can be pasted into a shell (cmd.exe on Windows)."""
+    if os.name == "nt":
+        return subprocess.list2cmdline([str(a) for a in args])
+    return " ".join(shlex.quote(str(a)) for a in args)
+
+
 def run_one(quartus_sh, d: Path):
-    """Run the compile in d; returns (status, fit dict, sta dict)."""
-    with open(d / "quartus.log", "w") as log:
-        rc = subprocess.run([quartus_sh, "-t", "build.tcl"], cwd=d, stdout=log,
-                            stderr=subprocess.STDOUT).returncode
+    """Run the compile in d; returns (status, fit dict, sta dict).
+
+    A Quartus that cannot be started (OSError, e.g. a missing binary) or that fails in the
+    subprocess machinery is reported as status "launch_failed(<error>)", not raised, so one bad
+    configuration does not abort the sweep.
+    """
+    try:
+        with open(d / "quartus.log", "w") as log:
+            rc = subprocess.run([quartus_sh, "-t", "build.tcl"], cwd=d, stdout=log,
+                                stderr=subprocess.STDOUT).returncode
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"launch_failed({type(e).__name__}: {e})".replace("\n", " "), \
+            parse_fit_summary(""), {}
     out = d / "output_files"
     fit = parse_fit_summary(_read(out / "lqr_fpga.fit.summary"))
     sta = parse_sta_summary(_read(out / "lqr_fpga.sta.summary"))
@@ -174,12 +192,19 @@ def cli(argv=None):
         sys.exit("quartus_sh not found: put it on PATH or pass --quartus-bin")
     configs = list(itertools.product(a.W, a.nmac, a.mul_lat, a.plant))
     for i, (W, nmac, ml, plant) in enumerate(configs, 1):
-        d = prepare(W, nmac, ml, plant, a.build_dir)
-        print(f"[{i}/{len(configs)}] {d.name}")
-        print(f"  (cd {d} && {qsh or 'quartus_sh'} -t build.tcl)")
-        if a.dry_run:
-            continue
-        status, fit, sta = run_one(qsh, d)
+        print(f"[{i}/{len(configs)}] {tag_for(W, nmac, ml, plant)}")
+        try:
+            d = prepare(W, nmac, ml, plant, a.build_dir)
+        except OSError as e:
+            if a.dry_run:
+                raise
+            status, fit, sta = f"prepare_failed({type(e).__name__}: {e})", parse_fit_summary(""), {}
+        else:
+            print(f"  (cd {shell_quote([d])} && "
+                  f"{shell_quote([qsh or 'quartus_sh', '-t', 'build.tcl'])})")
+            if a.dry_run:
+                continue
+            status, fit, sta = run_one(qsh, d)
         append_csv(a.csv, make_row(W, nmac, ml, plant, status, fit, sta))
         print(f"  {status}  fit={fit}  worst setup slack={worst_slack(sta)}")
     return 0

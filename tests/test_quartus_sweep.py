@@ -90,11 +90,59 @@ def test_rewrite_qsf_absolute_paths(tmp_path):
         assert f"set_parameter -name {n} {v}" in out
 
 
+def test_rewrite_qsf_quotes_paths_with_spaces(tmp_path):
+    src = (ROOT / "quartus" / "lqr_fpga.qsf").read_text()
+    rtl, gen = tmp_path / "a b" / "rtl", tmp_path / "a b" / "gen"
+    rtl.mkdir(parents=True)
+    out = qs.rewrite_qsf(src, rtl, gen, {"N_MAC": 2, "MUL_LAT": 0, "PLANT": 0})
+    files = re.findall(r"VERILOG_FILE (.+)", out)
+    assert len(files) == len(re.findall(r"VERILOG_FILE", src))
+    assert all(f.startswith(f'"{rtl.as_posix()}/') and f.endswith('"') for f in files)
+    assert f'SEARCH_PATH "{gen.as_posix()}"' in out
+
+
+def test_shell_quote_roundtrip_with_spaces():
+    if sys.platform == "win32":
+        pytest.skip("POSIX quoting")
+    import shlex
+    args = ["/x y/quartus_sh", "-t", "build.tcl"]
+    assert shlex.split(qs.shell_quote(args)) == args
+
+
+def test_run_one_missing_binary_is_a_status(tmp_path):
+    status, fit, sta = qs.run_one(str(tmp_path / "no_such_quartus"), tmp_path)
+    assert status.startswith("launch_failed(") and "\n" not in status
+    assert sta == {} and all(v is None for v in fit.values())
+
+
+def test_sweep_continues_after_launch_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(qs, "find_quartus_sh", lambda _b: str(tmp_path / "no_such_quartus"))
+    csv_path = tmp_path / "r.csv"
+    rc = qs.cli(["--W", "12", "18", "--nmac", "2", "--plant", "0", "--build-dir",
+                 str(tmp_path / "b"), "--csv", str(csv_path)])
+    assert rc == 0
+    rows = list(csv.DictReader(csv_path.open()))
+    assert [r["W"] for r in rows] == ["12", "18"]
+    assert all(r["status"].startswith("launch_failed(") for r in rows)
+    assert all(r["logic_elements"] == "" and r["worst_setup_slack"] == "" for r in rows)
+
+
 def run_cli(tmp_path, *extra):
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "quartus_sweep.py"),
                            "--dry-run", "--build-dir", str(tmp_path / "b"),
                            "--csv", str(tmp_path / "r.csv"), *extra],
                           capture_output=True, text=True, cwd=ROOT)
+
+
+def test_dry_run_command_quoted_for_spaces(tmp_path):
+    if sys.platform == "win32":
+        pytest.skip("POSIX quoting")
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "quartus_sweep.py"), "--dry-run",
+                        "--W", "18", "--nmac", "2", "--plant", "0", "--build-dir",
+                        str(tmp_path / "a b"), "--csv", str(tmp_path / "r.csv")],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    assert f"cd '{tmp_path / 'a b' / 'W18_N2_M0_P0'}' &&" in r.stdout
 
 
 def test_dry_run_two_configs(tmp_path):
