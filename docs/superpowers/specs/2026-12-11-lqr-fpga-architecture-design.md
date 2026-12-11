@@ -58,6 +58,10 @@ must be as functional as possible while staying easy and intuitive.
   multipliers, 50 MHz oscillator on the board
   ([Terasic DE10-Lite user manual](https://cw.fel.cvut.cz/wiki/_media/courses/b2m37mam/tutorials/dev_kits/de10-lite_user_manual.pdf)).
 - Tools available to Eyad: Quartus, Questa/ModelSim, Icarus Verilog, MATLAB, Python.
+- Environment (Claude's recommendation, accepted by Eyad): Python model, cocotb,
+  Icarus and the HMI run in **WSL (Linux) on Eyad's Windows PC**; Quartus (and
+  Questa, if used as second simulator) stay on Windows. The HMI's "Run in RTL"
+  launches cocotb inside WSL. CI uses Linux too, so it matches.
 - RTL language: Verilog (not SystemVerilog) for the synthesizable design, so it
   runs in Icarus and Quartus alike.
 - Since there is no board, the top level must still drive real board pins so
@@ -132,11 +136,16 @@ Gains from discrete LQR (`dlqr`) on the PC: `K (2×6)`.
 
 ### 6.1 Fixed-point formats
 - Signed two's complement. Default 18-bit words (one embedded multiplier per product).
+- **Supported controller word length: 8 to 24 bits** (Claude's recommendation,
+  accepted by Eyad). Words above 18 bits make each product span several embedded
+  multipliers, so the multiplier is a parameterized, optionally pipelined module
+  from the start (latency parameter), and the twin models any extra latency.
+  The HMI word-length selector and the study sweep cover the same 8–24 range.
 - Formats are **per signal class**, each a Verilog parameter pair (total, fraction):
   state, reference, gain, control output. Defaults are chosen by a Python range
   analysis and emitted into a generated include file (`rtl/gen/lqr_params.vh`).
-- Products 36 bits; accumulator wide enough for 6 products without overflow
-  (36 + 3 guard bits, rounded up). After accumulation: **round to nearest**,
+- Products are 2·W bits for word length W; accumulator is 2·W + 3 guard bits
+  (enough for 6 products without overflow). After accumulation: **round to nearest**,
   then **saturate** to the output format. Rounding mode is a parameter
   (nearest / truncate) so the study can compare.
 - Overflow/saturation events raise sticky status flags readable over the bus.
