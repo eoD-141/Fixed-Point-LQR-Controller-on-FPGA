@@ -165,7 +165,7 @@ SEG = [0x40, 0x79, 0x24, 0x30, 0x19, 0x12, 0x02, 0x78,
 # --- pytest runners -------------------------------------------------------------
 
 SRC = ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v", "rtl/plant_linear.v",
-       "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v", "rtl/uart_rx.v", "rtl/uart_tx.v",
+       "rtl/plant_nonlinear.v", "rtl/cordic_sincos.v", "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v", "rtl/uart_rx.v", "rtl/uart_tx.v",
        "rtl/uart_bridge.v", "rtl/hex7seg.v", "rtl/de10lite_top.v", "sim/tb_top.v"]
 TESTS = ["uart_write_read_id", "uart_write_k_and_commit", "unknown_command_ignored",
          "hex_shows_selected_state", "reset_via_key0"]

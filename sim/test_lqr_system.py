@@ -335,7 +335,7 @@ def test_scenarios_fit_and_clamp(W):
 # --- pytest runners -------------------------------------------------------------
 
 SRC = ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v", "rtl/plant_linear.v",
-       "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v"]
+       "rtl/plant_nonlinear.v", "rtl/cordic_sincos.v", "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v"]
 SCENARIO_TESTS = [f"scenario_bit_exact/scenario={n}" for n in SCENARIOS]
 ALL_BUT_RATE = ["id_and_defaults", "shadow_update_atomic", "commit_pending", "status_w1c",
                 "load_x0_and_soft_reset"] + SCENARIO_TESTS
