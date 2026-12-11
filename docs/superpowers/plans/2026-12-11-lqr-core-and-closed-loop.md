@@ -21,7 +21,7 @@
 - Accumulation is exact (width `2·W + 3`); rounding happens once per output, so results are independent of `N_MAC`.
 - States `x = [px, pz, θ, vx, vz, ω]`, inputs `u = [F1, F2]`; `K` is 2×6, stored row-major.
 - Control law: `u = clamp(u_ff − K·(x − x_ref), u_min, u_max)`; plant input is `u − u_ff + d`.
-- Plant word length `WP` parameter, default 27, strictly wider than `W`.
+- Plant word length `WP` parameter, default 32 (raised from 27 in Task 3: plant-only error at 27 bits was 63 % of controller error), strictly wider than `W`.
 - Python, cocotb and Icarus run in WSL; Quartus on Windows. Simulator chosen by env var `SIM` (default `icarus`).
 - No physical constant without a cited source in `model/params.py`.
 
@@ -111,13 +111,13 @@ docs/register_map.md  docs/results/quartus_default.md
 **Files:** Create `model/formats.py`, `model/twin.py`, `model/gen_params.py`, `tests/test_twin.py`; generate `rtl/gen/lqr_params.vh`, `sim/vectors/default.json`
 
 **Interfaces — Consumes:** Task 1 helpers, Task 2 functions. **Produces:**
-- `formats.Formats` dataclass: `W, FS` (state/ref frac), `FK` (gain frac), `FU` (thrust frac), `WP, FP` (plant state), `FA` (Ad frac), `FB` (Bd frac), `mode`. `formats.choose(W: int, WP: int = 27, mode="nearest") -> Formats` picks fraction bits so the largest value seen in the float step + kick scenarios (with 2× headroom) fits; requires `FB + FU <= FA + FP`.
+- `formats.Formats` dataclass: `W, FS` (state/ref frac), `FK` (gain frac), `FU` (thrust frac), `WP, FP` (plant state), `FA` (Ad frac), `FB` (Bd frac), `mode`. `formats.choose(W: int, WP: int = 32, mode="nearest") -> Formats` picks fraction bits so the largest value seen in the float step + kick scenarios (with 2× headroom) fits; requires `FB + FU <= FA + FP`.
 - `twin.Consts` dataclass of integer `K (2×6)`, `Ad (6×6)`, `Bd (6×2)`, `u_ff (2)`, `u_min`, `u_max`; `twin.make_consts(fmt, Ad, Bd, K, p) -> Consts`
 - `twin.ctrl_step(x_c: list[int], x_ref: list[int], c: Consts, f: Formats) -> tuple[list[int], int]` (u, sat_flags bitmask: bit0 error sat, bit1 output sat, bit2 clamp active)
 - `twin.plant_step(x_p: list[int], u: list[int], d: list[int], c, f) -> tuple[list[int], bool]`
 - `twin.plant_to_ctrl(x_p: list[int], f) -> list[int]` (round_shift by `FP−FS`, saturate to `W`)
 - `twin.run_loop(x0_p, x_ref, n, c, f, dist: dict[int, list[int]] = {}) -> dict(x_p, x_c, u, flags)` per tick
-- `gen_params.main(W=18, WP=27, out_vh=..., out_json=...)` CLI: `python -m model.gen_params --W 18`
+- `gen_params.main(W=18, WP=32, out_vh=..., out_json=...)` CLI: `python -m model.gen_params --W 18`
 
 Arithmetic order (must equal RTL exactly):
 ```
@@ -133,7 +133,7 @@ x_p'_i = sat_WP(round_shift(accp_i, FA))
 - [ ] **Step 1: Write failing tests** in `tests/test_twin.py`:
   - `test_twin_tracks_float`: W=18, step scenario from Task 2, 5 s: max |twin − float| for px, pz < 0.01 m, θ < 0.01 rad.
   - `test_twin_word_length_monotone`: RMS error vs float at W=12 ≥ at W=18 ≥ at W=24 (step scenario).
-  - `test_plant_error_below_controller_error`: with float controller + integer plant vs all-float, RMS error is < 10 % of the W=18 twin's RMS error (justifies `WP=27`).
+  - `test_plant_error_below_controller_error`: with float controller + integer plant vs all-float, RMS error is < 10 % of the W=18 twin's RMS error (justifies `WP=32`).
   - `test_formats_fit`: for W in {8, 12, 18, 24}, `choose(W)` satisfies `FB + FU <= FA + FP` and all fraction bits ≥ 0.
   - `test_generator_roundtrip`: `gen_params.main` into tmp dir; parse `.vh` for `` `define LQR_W 18 `` and the JSON's `K` equals `make_consts(...).K`.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. The `.vh` defines `LQR_W, LQR_FS, LQR_FK, LQR_FU, LQR_WP, LQR_FP, LQR_FA, LQR_FB`, reset values `LQR_K_RESET` (flattened, row-major, element 0 in LSBs), `LQR_UFF`, `LQR_UMIN`, `LQR_UMAX`, and `LQR_AD`, `LQR_BD` flattened constants. JSON holds the same plus the float matrices. **Step 4:** Run → PASS.
@@ -185,7 +185,7 @@ module lqr_core #(parameter W=18, FS=.., FK=.., FU=.., N_MAC=2, ROUND=1, MUL_LAT
 
 **Interfaces — Produces:**
 ```
-module plant_linear #(parameter W=18, WP=27, FP=.., FA=.., FB=.., FU=.., ROUND=1)
+module plant_linear #(parameter W=18, WP=32, FP=.., FA=.., FB=.., FU=.., ROUND=1)
  (input clk, rst, start, load,
   input  [6*WP-1:0] x_init_flat,           // loaded when load=1
   input  [2*W-1:0]  u_flat, uff_flat, d_flat,
