@@ -180,8 +180,7 @@ def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_finding
     L += [_table(["plant", "mode", "scenario", "stable", "lowest", "plant sat at every W"], rws), "",
           "`plant sat at every W` = yes: the plant state exceeds its format range "
           "(sized by range analysis on the 1 m scenarios, `model/formats.py` RANGE_SCENARIOS) at "
-          "every tested W, so the plant saturates regardless of the controller and the result "
-          "reflects the plant range, not the controller word length.", ""]
+          "every tested W (plant_sat_ticks > 0 for every W).", ""]
     L += ["## RMS error vs W", "",
           "RMS position error (m) against the float closed loop, one table per scenario "
           "(plot: `%s/rms_pos_vs_W.png`). Further metrics for every point are in results.csv." %
@@ -201,7 +200,7 @@ def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_finding
             L += ["Note: plant state exceeds the plant format range (plant_sat_ticks > 0 at "
                   "every W) for: %s." % ", ".join(sat), ""]
         L += [_table(hdr, [[W] + [by.get((W, p, m), "-") for p, m in cols] for W in Ws]), ""]
-    L += ["## Cases where the float LQR loop itself fails (linear-assumption breakdown)", "",
+    L += ["## Float reference does not converge", "",
           "For these (plant, scenario) pairs the float closed loop of the same plant does not "
           "converge (same criterion as `converged`), so fixed-vs-float error is not meaningful "
           "and they are excluded from the tables above. Rows stay in results.csv. "
@@ -261,7 +260,8 @@ def main(argv=None):
         w.writeheader()
         w.writerows([{c: b[c] for c in BASE_COLUMNS} for b in base])
     bad = float_diverged_pairs(rows)
-    plot_rms([r for r in rows if (r["plant"], r["scenario"]) not in bad], Ws, a.modes, a.plants, out / "rms_pos_vs_W.png")
+    plot_rms([r for r in rows if (r["plant"], r["scenario"]) not in bad], Ws, a.modes, a.plants,
+             out / "rms_pos_vs_W.png")
     plots = plot_theta(rows, a.plants, a.modes, out)
     rtl = run_rtl(max(1, a.jobs)) if a.rtl else None
     old = None
