@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from model import study
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +52,7 @@ def test_plant_only_baseline():
 
 
 def test_cli_small_grid(tmp_path):
+    pytest.importorskip("matplotlib")
     out = tmp_path / "fxp_study"
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "fxp_study.py"), "--W", "12", "18",
                         "--plants", "linear", "--modes", "nearest", "--jobs", "2",
@@ -75,13 +78,14 @@ def test_float_converged_flag():
 
 
 def test_cli_float_divergent_section(tmp_path):
+    pytest.importorskip("matplotlib")
     out = tmp_path / "fxp_study"
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "fxp_study.py"), "--W", "18",
                         "--plants", "nonlinear", "--modes", "nearest", "--jobs", "2",
                         "--out", str(out)], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr
     md = (tmp_path / "fxp_study.md").read_text()
-    head = "## Cases where the float LQR loop itself fails (linear-assumption breakdown)"
+    head = "## Float reference does not converge"
     assert head in md
     sec = md.split(head)[1].split("\n## ")[0]
     assert "large_step" in sec and "float_max_abs" in sec
