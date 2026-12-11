@@ -8,12 +8,13 @@ cocotb runners call main(W=..., out_vh=..., out_json=...) to write a per-W
 header into their build directory (ruling R2); the committed rtl/gen copy is W=18.
 """
 import argparse
+import dataclasses
 import json
 import os
 import secrets
 from pathlib import Path
 
-from model import formats, params, twin
+from model import formats, params, twin, twin_nl
 from model.fixed import to_unsigned
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +31,9 @@ def flatten(values: list, width: int) -> str:
     return f"{n}'h{acc:0{(n + 3) // 4}x}"
 
 
-def render_vh(f: formats.Formats, c: twin.Consts) -> str:
+def render_vh(f: formats.Formats, c: twin.Consts, n: twin_nl.NLConsts = None) -> str:
+    if n is None:
+        n = twin_nl.make_nl_consts(f, params.PARAMS)
     k_flat = c.K[0] + c.K[1]
     ad_flat = [v for row in c.Ad for v in row]
     bd_flat = [v for row in c.Bd for v in row]
@@ -70,8 +73,27 @@ def render_vh(f: formats.Formats, c: twin.Consts) -> str:
         f"`define LQR_UMAX {flatten([c.u_max], W)}",
         f"`define LQR_AD {flatten(ad_flat, WP)}",
         f"`define LQR_BD {flatten(bd_flat, WP)}",
-        "`endif",
     ]
+    WP = f.WP
+    lines += [
+        "// Nonlinear plant (plant_nl) constants, WP-bit words; LQR_NL_ATAN is NC x WP bits,",
+        "// element i = atan(2^-i) in the LSB-first order above (frac LQR_NL_FC).",
+        f"`define LQR_NL_KTM {flatten([n.KTM], WP)}",
+        f"`define LQR_NL_TG {flatten([n.TG], WP)}",
+        f"`define LQR_NL_KTLI {flatten([n.KTLI], WP)}",
+        f"`define LQR_NL_KTS {flatten([n.KTS], WP)}",
+        f"`define LQR_NL_PI {flatten([n.PI], WP)}",
+        f"`define LQR_NL_HALF_PI {flatten([n.HALF_PI], WP)}",
+        f"`define LQR_NL_TWO_PI {flatten([n.TWO_PI], WP)}",
+        f"`define LQR_NL_FTM {n.FTM}",
+        f"`define LQR_NL_FTLI {n.FTLI}",
+        f"`define LQR_NL_FTS {n.FTS}",
+        f"`define LQR_NL_FC {n.FC}",
+        f"`define LQR_NL_NC {n.NC}",
+        f"`define LQR_NL_ATAN {flatten(n.ATAN, WP)}",
+        f"`define LQR_NL_CINV {flatten([n.CINV], WP)}",
+    ]
+    lines.append("`endif")
     return "\n".join(lines) + "\n"
 
 
@@ -102,6 +124,7 @@ def main(W: int = 18, WP: int = 32, out_vh=DEFAULT_VH, out_json=DEFAULT_JSON,
     f = formats.choose(W, WP, mode, pmode)
     Ad, Bd, K = formats.default_model()
     c = twin.make_consts(f, Ad, Bd, K, p)
+    n = twin_nl.make_nl_consts(f, p)
     data = {
         "formats": {k: getattr(f, k) for k in ("W", "FS", "FK", "FU", "WP", "FP", "FA", "FB",
                                                 "mode", "pmode")},
@@ -109,8 +132,9 @@ def main(W: int = 18, WP: int = 32, out_vh=DEFAULT_VH, out_json=DEFAULT_JSON,
         "u_ff": c.u_ff, "u_hover": c.u_hover, "u_min": c.u_min, "u_max": c.u_max,
         "float": {"K": K.tolist(), "Ad": Ad.tolist(), "Bd": Bd.tolist(),
                   "params": dict(p), "source": params.SOURCE},
+        "nl": dataclasses.asdict(n),
     }
-    for path, text in ((out_vh, render_vh(f, c)), (out_json, json.dumps(data, indent=1) + "\n")):
+    for path, text in ((out_vh, render_vh(f, c, n)), (out_json, json.dumps(data, indent=1) + "\n")):
         path = Path(path)
         _write_atomic(path, text)
     return f, c

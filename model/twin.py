@@ -140,21 +140,26 @@ def plant_to_ctrl(x_p: list, f: Formats) -> list:
     return [saturate(round_shift(v, f.FP - f.FS, f.mode), f.W)[0] for v in x_p]
 
 
-def run_loop(x0_p: list, x_ref: list, n: int, c: Consts, f: Formats, dist: dict = None) -> dict:
+def run_loop(x0_p: list, x_ref: list, n: int, c: Consts, f: Formats, dist: dict = None,
+             plant_step_fn=None) -> dict:
     """Closed loop for n ticks. dist maps tick index -> [d1, d2] (W, FU), applied that tick only.
 
     Per tick k:  x_c = plant_to_ctrl(x_p); (u, flags) = ctrl_step(x_c, x_ref);
                  x_p = plant_step(x_p, u, d_k).
+    plant_step_fn(x_p, u, d) -> (x_p', sat) replaces the linear plant_step (default).
     Returns per-tick lists x_p (state *before* the tick's update), x_c, u,
     flags (ctrl flags | FLAG_PLANT_SAT), and x_p_end (state after the last tick).
     """
     dist = dist or {}
+    if plant_step_fn is None:
+        def plant_step_fn(x_p, u, d):
+            return plant_step(x_p, u, d, c, f)
     out = {"x_p": [], "x_c": [], "u": [], "flags": []}
     x_p = list(x0_p)
     for k in range(n):
         x_c = plant_to_ctrl(x_p, f)
         u, flags = ctrl_step(x_c, x_ref, c, f)
-        x_next, psat = plant_step(x_p, u, list(dist.get(k, [0, 0])), c, f)
+        x_next, psat = plant_step_fn(x_p, u, list(dist.get(k, [0, 0])))
         out["x_p"].append(x_p)
         out["x_c"].append(x_c)
         out["u"].append(u)
