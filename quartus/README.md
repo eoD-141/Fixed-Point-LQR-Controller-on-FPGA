@@ -1,7 +1,7 @@
 # Quartus project (DE10-Lite, 10M50DAF484C7G)
 
 Files: `lqr_fpga.qpf` (project), `lqr_fpga.qsf` (device, sources, pins), `lqr_fpga.sdc` (timing), `build.tcl` (batch compile).
-Pin sources are cited at the top of the `.qsf`. This project has not yet been compiled (Quartus was not available when it was written).
+Pin sources are cited at the top of the `.qsf`. Compiled with Quartus Prime 25.1std Lite on 2026-12-11: timing met at 50 MHz with the defaults (setup slack +1.074 ns, Fmax 52.84 MHz, slow 85C), zero unconstrained paths. Numbers in `docs/results/quartus_default.md`.
 
 ## Run on Windows
 Open a Quartus Prime command shell (Quartus Prime Lite with MAX 10 device support) and run:
