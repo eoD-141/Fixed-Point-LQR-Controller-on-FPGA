@@ -26,7 +26,7 @@ STATUS_MASK = 0xF               # bits that mirror twin flags (bit4 = overrun, R
 def expected_tick_latency(n_mac, mul_lat):
     """Documented lqr_system TICK_LATENCY: edge accepting the tick -> edge raising tick_done
     = lqr_core latency + plant_linear latency + 3 sequencer edges."""
-    return (12 // n_mac + mul_lat + 2) + (48 + mul_lat + 1) + 3
+    return (12 // n_mac + mul_lat + 2 + (1 if n_mac >= 6 else 0)) + (48 + mul_lat + 1) + 3
 
 
 async def _start(dut):
@@ -223,6 +223,19 @@ async def status_w1c(dut):
 
 
 @cocotb.test()
+async def tick_latency(dut):
+    """TICK_LATENCY localparam and the STEP-to-tick_done distance equal the documented formula."""
+    p, f, c = build_setup()
+    lat = expected_tick_latency(p.get("N_MAC", 2), p.get("MUL_LAT", 0))
+    assert int(dut.TICK_LATENCY.value) == lat, "TICK_LATENCY differs from documented formula"
+    await _start(dut)
+    x0, xr, _, _ = to_ints(SCENARIOS["kick_saturating"], f)
+    await setup_scenario(dut, x0, xr)
+    await bus_write(dut, CTRL, CTRL_STEP)
+    assert await wait_tick(dut) == lat + 1
+
+
+@cocotb.test()
 async def tick_rate(dut):
     """RUN mode: tick_done every DIV cycles (DIV >= TICK_LATENCY+1), or every 2*DIV with
     STATUS.OVERRUN when DIV is too short; STEP latency equals TICK_LATENCY+1 cycles."""
@@ -365,3 +378,10 @@ def test_system_mixed_rounding(rnd):
     """Controller (ROUND) and plant (PROUND) rounding are independent; RTL == twin every tick."""
     _run(18, 2, 0, 50000, [f"scenario_bit_exact/scenario={n}" for n in ("step_x", "kick")],
          rnd=rnd)
+
+
+def test_system_nmac12():
+    """12 multipliers (pipelined adder tree, one extra core cycle), MUL_LAT=2: bit-exact closed
+    loop incl. thrust saturation, and TICK_LATENCY equals the formula."""
+    assert expected_tick_latency(12, 2) == (1 + 2 + 2 + 1) + (48 + 2 + 1) + 3
+    _run(18, 12, 2, 50000, ["scenario_bit_exact/scenario=kick_saturating", "tick_latency"])
