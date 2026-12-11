@@ -193,6 +193,12 @@ def main(argv=None) -> int:
     if len(argv) != 1:
         print("usage: python -m hmi.rtl_replay JOB_DIR", file=sys.stderr)
         return 2
+    if hasattr(os, "setpgrp"):
+        # Own process group, so a terminate from the HMI (Cancel, closing the window) also
+        # stops the simulator child instead of orphaning it.
+        import signal
+        os.setpgrp()
+        signal.signal(signal.SIGTERM, lambda *_: os.killpg(0, signal.SIGKILL))
     run_job(argv[0])
     print(f"DONE {Path(argv[0]).resolve() / 'result.json'}", flush=True)
     return 0

@@ -5,6 +5,7 @@
 import itertools
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
         self.rtl_process = None
         self._rtl = None
         self._job_ids = itertools.count(1)
+        self._last_job = None
         scroll = QScrollArea()
         scroll.setWidget(self.controls)
         scroll.setWidgetResizable(True)
@@ -204,11 +206,14 @@ class MainWindow(QMainWindow):
             return
         self.controls.run_btn.setChecked(False)
         win = last_window(seg, seconds)
+        if self._last_job is not None:                # keep only the latest job on disk
+            shutil.rmtree(self._last_job, ignore_errors=True)
         job_dir = BUILD_ROOT / f"job_{os.getpid()}_{next(self._job_ids)}"
+        self._last_job = job_dir
         write_job(win, job_dir, n_mac, mul_lat)
         self._rtl = {"win": win, "seg": seg, "job_dir": job_dir, "n_mac": n_mac,
                      "mul_lat": mul_lat, "out": "", "err": "", "done": None,
-                     "cancelled": False}
+                     "cancelled": False, "asked_s": seconds}
         p = QProcess(self)
         p.setProgram(sys.executable)
         p.setArguments(["-m", "hmi.rtl_replay", str(job_dir)])
@@ -223,9 +228,19 @@ class MainWindow(QMainWindow):
         p.start()
 
     def cancel_rtl(self):
-        if self.rtl_process is not None:
+        """Stop a running job: SIGTERM lets hmi.rtl_replay kill its whole process group (the
+        simulator too); kill() is the fallback."""
+        p = self.rtl_process
+        if p is not None:
             self._rtl["cancelled"] = True
-            self.rtl_process.kill()
+            p.terminate()
+            if not p.waitForFinished(2000):
+                p.kill()
+                p.waitForFinished(2000)
+
+    def closeEvent(self, ev):
+        self.cancel_rtl()
+        super().closeEvent(ev)
 
     def _rtl_error(self, err):
         if err == QProcess.FailedToStart and self.rtl_process is not None:
@@ -236,6 +251,10 @@ class MainWindow(QMainWindow):
     def _rtl_stdout(self):
         r = self._rtl
         r["out"] += bytes(self.rtl_process.readAllStandardOutput()).decode(errors="replace")
+        self._rtl_parse()
+
+    def _rtl_parse(self):
+        r = self._rtl
         *lines, r["out"] = r["out"].split("\n")
         for line in lines:
             parts = line.strip().split()
@@ -251,6 +270,8 @@ class MainWindow(QMainWindow):
 
     def _rtl_finished(self, code, _status):
         self._rtl_stdout()
+        self._rtl["out"] += "\n"                     # a last line without a newline
+        self._rtl_parse()
         self._rtl_stderr()
         r, p = self._rtl, self.rtl_process
         self.rtl_process = None
@@ -269,16 +290,27 @@ class MainWindow(QMainWindow):
             self.rtl_panel.show_verdict(False, "result discarded: the flight was reset while "
                                                "the RTL ran")
             return
-        result = json.loads(r["done"].read_text())
-        v = compare(win, result)
-        self.plots.set_overlay(to_physical(win, result))
+        try:
+            result = json.loads(r["done"].read_text())
+            v = compare(win, result)
+            overlay = to_physical(win, result)
+        except Exception as e:                       # unreadable or malformed result
+            self.rtl_panel.show_verdict(False, f"could not check the RTL result: {e}")
+            return
+        self.plots.set_overlay(overlay)
         cfg = f"W={f.W} {f.mode}, N_MAC={r['n_mac']}, MUL_LAT={r['mul_lat']}"
+        short = ""
+        if win.n_ticks * TS < r["asked_s"] - TS / 2:
+            short = f"; the current segment is only {win.n_ticks * TS:g} s long"
         if v.ok:
-            self.rtl_panel.show_verdict(True, f"bit-exact: {v.n} of {v.n} ticks match ({cfg})")
+            self.rtl_panel.show_verdict(True, f"bit-exact: {v.n} of {v.n} ticks match "
+                                              f"({cfg}){short}")
         else:
-            t = (win.start_tick + (v.first_tick or 0)) * TS
-            self.rtl_panel.show_verdict(False, f"MISMATCH at t = {t:.3f} s (tick "
-                                               f"{v.first_tick}): field {v.field}. {v.detail}")
+            tick = win.start_tick + (v.first_tick or 0)
+            what = ("the replayed job differs from the recorded flight (HMI bug, not the RTL)"
+                    if v.field == "job" else f"RTL and twin differ in {v.field}")
+            self.rtl_panel.show_verdict(False, f"MISMATCH at t = {tick * TS:.3f} s (tick {tick}, "
+                                               f"{cfg}): {what}. {v.detail}")
         self.redraw()
 
     # ------------------------------------------------------------------ loop

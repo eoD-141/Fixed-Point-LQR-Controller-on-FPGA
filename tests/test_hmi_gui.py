@@ -215,6 +215,9 @@ def test_rtl_panel_signals(app):
     p.set_running(True)
     assert p.button.text() == "Cancel" and not p.n_mac.isEnabled()
     p.button.click()
+    assert got[-1] == ("run", 5.0, 2, 0)          # double-click guard: no cancel yet
+    p._started -= 1.0
+    p.button.click()
     assert got[-1] == ("cancel",)
     p.set_running(False)
     assert p.button.text() == "Run in RTL"
@@ -222,8 +225,8 @@ def test_rtl_panel_signals(app):
 
 def _wait_rtl(win, app, ms=180000):
     p = win.rtl_process
-    assert p is not None
-    p.waitForFinished(ms)
+    if p is not None:
+        p.waitForFinished(ms)
     for _ in range(20):
         app.processEvents()
         if win.rtl_process is None:
@@ -263,3 +266,23 @@ def test_run_rtl_empty_segment(win):
     win.run_rtl(5.0, 2, 0)
     assert win.rtl_process is None
     assert "nothing to replay" in win.rtl_panel.verdict.text()
+
+
+@needs_iverilog
+def test_cancel_stops_simulator(win, app):
+    import subprocess
+    win.advance(0.1)
+    for _ in range(30):
+        win.engine.step(1000)                       # 30 s of flight
+    win.run_rtl(30.0, 2, 0)
+    QTest.qWait(2500)                               # let the build start the simulator
+    pid = win.rtl_process.processId()
+    win.cancel_rtl()
+    _wait_rtl(win, app)
+    assert "cancelled" in win.rtl_panel.verdict.text()
+    for _ in range(30):                             # SIGKILLed children are reaped shortly
+        left = subprocess.run(["pgrep", "-g", str(pid)], capture_output=True, text=True).stdout
+        if not left.strip():
+            break
+        QTest.qWait(100)
+    assert left.strip() == "", f"processes left in the job's group: {left}"

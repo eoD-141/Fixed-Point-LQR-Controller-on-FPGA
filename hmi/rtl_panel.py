@@ -1,4 +1,6 @@
 """RTL panel: replay the recent flight through the Verilog and show the verdict."""
+import time
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QLabel, QProgressBar,
                                QPushButton)
@@ -48,16 +50,21 @@ class RtlPanel(QGroupBox):
         form.addRow(self.progress)
         form.addRow(self.verdict)
         self._running = False
+        self._started = 0.0
+
+    CANCEL_GUARD_S = 0.5          # a double-click on Run must not cancel the new run
 
     def _clicked(self):
         if self._running:
-            self.cancel_requested.emit()
+            if time.monotonic() - self._started >= self.CANCEL_GUARD_S:
+                self.cancel_requested.emit()
         else:
             self.run_requested.emit(self.length.currentData(), self.n_mac.currentData(),
                                     self.mul_lat.currentData())
 
     def set_running(self, on: bool):
         self._running = bool(on)
+        self._started = time.monotonic()
         self.button.setText("Cancel" if on else "Run in RTL")
         for w in (self.length, self.n_mac, self.mul_lat):
             w.setEnabled(not on)
