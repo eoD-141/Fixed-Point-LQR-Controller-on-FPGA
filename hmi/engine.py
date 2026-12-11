@@ -153,6 +153,13 @@ class Engine:
 
     def _start_segment(self, x_phys):
         f = self.fmt
+        if self.segments:
+            old = self.segments[-1]
+            # an event logged after the last tick of the closing segment is never used there;
+            # the new segment's consts / x_ref0 already hold it
+            old.events.pop(old.n_ticks, None)
+            if old.n_ticks == 0:          # back-to-back reformats: drop the empty segment
+                self.segments.pop()
         self._x_p = [_q(v, f.qp) for v in x_phys]
         self._x_f = np.array(self._x_p, float) / 2.0 ** f.FP
         self.x_ref_phys = self._clamp_ref(self.x_ref_phys)
@@ -211,17 +218,25 @@ class Engine:
             self._switch(f, c)
         return True
 
-    def set_word_length(self, W: int):
-        self._reformat(W, self.mode)
+    def set_word_length(self, W: int) -> bool:
+        """New controller word length from the next tick (new segment). False if rejected."""
+        return self._reformat(int(W), self.mode)
 
-    def set_mode(self, mode: str):
-        self._reformat(self.W, mode)
+    def set_mode(self, mode: str) -> bool:
+        """Rounding mode "nearest" or "trunc" (new segment). False if rejected."""
+        return self._reformat(self.W, mode)
 
-    def _reformat(self, W, mode):
-        f = formats.choose(W, WP, mode, K=self.K_float)
-        c = twin.make_consts(f, self.Ad, self.Bd, self.K_float, self.p)
+    def _reformat(self, W, mode) -> bool:
+        try:
+            f = formats.choose(W, WP, mode, K=self.K_float)
+            c = twin.make_consts(f, self.Ad, self.Bd, self.K_float, self.p)
+        except ValueError as e:
+            self.last_error = f"format change rejected: {e}"
+            return False
+        self.last_error = None
         self.W, self.mode = W, mode
         self._switch(f, c)
+        return True
 
     def _switch(self, f, c):
         x = self.x_phys
@@ -231,7 +246,7 @@ class Engine:
     # ------------------------------------------------------------------- run
     def step(self, n: int = 1):
         f, seg = self.fmt, self.segment
-        lsb_x, lsb_u = 2.0 ** -f.FP, 2.0 ** -f.FU
+        lsb_x, lsb_u, lsb_s = 2.0 ** -f.FP, 2.0 ** -f.FU, 2.0 ** -f.FS
         for _ in range(int(n)):
             dphys = self._dist.pop(self.tick, None)
             d = [0, 0] if dphys is None else [_q(v, f.qu) for v in dphys]
@@ -253,7 +268,7 @@ class Engine:
             seg.d.append(d)
             seg.x_ref.append(self._x_ref_w)
             self.history.push(t=self.tick * TS, x=np.array(x_p, float) * lsb_x, x_float=xf,
-                              x_ref=self.x_ref_phys, u=np.array(u, float) * lsb_u, d=dn,
+                              x_ref=np.array(self._x_ref_w, float) * lsb_s, u=np.array(u, float) * lsb_u, d=dn,
                               flags=fl)
             self._x_f = self.Ad @ xf + self.Bd @ (uf - self.u_ff + dn)
             self._x_p = x_next
@@ -279,6 +294,29 @@ class Engine:
                     row += [s.flags[k]] + [f"{v:.9g}" for v in s.x_float[k]]
                     fh.write(",".join(str(v) for v in row) + "\n")
         return path
+
+
+def replay_segment(seg: Segment, n: int = None) -> dict:
+    """Re-run a recorded segment from its start values and events with the twin, the way the
+    RTL replay drives the register bus (events applied at the tick boundary before the tick).
+    Returns dict(x_p, u, flags, x_p_end) like twin.run_loop."""
+    f, c = seg.fmt, seg.consts
+    x_ref, x_p = list(seg.x_ref0), list(seg.x0_p)
+    out = {"x_p": [], "u": [], "flags": []}
+    for k in range(seg.n_ticks if n is None else n):
+        ev = seg.events.get(k, {})
+        x_ref = ev.get("x_ref", x_ref)
+        if "K" in ev:
+            c = dataclasses.replace(c, K=ev["K"])
+        x_c = twin.plant_to_ctrl(x_p, f)
+        u, fl = twin.ctrl_step(x_c, x_ref, c, f)
+        x_next, psat = twin.plant_step(x_p, u, ev.get("dist", [0, 0]), c, f)
+        out["x_p"].append(x_p)
+        out["u"].append(u)
+        out["flags"].append(fl | (twin.FLAG_PLANT_SAT if psat else 0))
+        x_p = x_next
+    out["x_p_end"] = x_p
+    return out
 
 
 def _q(x: float, q) -> int:

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from hmi.engine import ARENA, HISTORY, Engine, Tuning
+from hmi.engine import ARENA, HISTORY, Engine, Tuning, replay_segment
 from model import formats, twin
 from model.fixed import quantize
 
@@ -168,3 +168,42 @@ def test_export_csv(tmp_path):
     assert data.shape == (80, 22)
     assert list(data[:, 0]) == list(range(80))
     assert data[60, 2] == 1 and data[10, 9] == 0.5
+
+
+def test_segments_replay_exactly():
+    """Every recorded segment re-runs bit for bit from its start values and events (what the
+    RTL replay relies on), through setpoints, overlapping kicks, retunes and reformats."""
+    e = Engine()
+    e.set_setpoint(0.5, 0.2)
+    e.step(50)
+    e.set_setpoint(0.1, 0.0)
+    e.set_setpoint(0.7, -0.3)                     # two in one tick: the last one wins
+    e.kick(0.1, -0.1, 30)
+    e.step(10)
+    e.kick(0.05, 0.05, 10)
+    e.step(40)
+    assert e.set_tuning(Tuning(q_pos=1.5))        # same formats: K event
+    e.step(60)
+    e.set_setpoint(1.0, 0.5)                      # event at n_ticks, then a reformat
+    e.set_word_length(10)
+    e.set_mode("trunc")                           # back-to-back: no empty segment
+    e.step(80)
+    assert e.set_tuning(Tuning(r=0.01))           # new formats
+    e.kick(-0.2, 0.2, 5)
+    e.step(70)
+    assert all(s.n_ticks > 0 for s in e.segments)
+    assert len(e.segments) == 3
+    for s in e.segments:
+        assert all(k < s.n_ticks for k in s.events)
+        r = replay_segment(s)
+        assert (r["x_p"], r["u"], r["flags"]) == (s.x_p, s.u, s.flags)
+    kinds = {k for s in e.segments for ev in s.events.values() for k in ev}
+    assert kinds == {"x_ref", "K", "dist"}
+
+
+def test_bad_mode_and_word_length_rejected():
+    e = Engine()
+    assert not e.set_mode("banker")
+    assert "rejected" in e.last_error and e.fmt.mode == "nearest"
+    assert not e.set_word_length(30)
+    assert e.fmt.W == 18 and len(e.segments) == 1
