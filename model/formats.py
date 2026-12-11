@@ -29,6 +29,9 @@ from model.fixed import QFormat
 
 HEADROOM = 2.0
 W_MIN, W_MAX = 8, 24
+# WP upper bound: X0/X are read and written through the 32-bit host bus (docs/register_map.md).
+# Lower bound W+2: plant_linear forms du = u - u_hover + d (three W-bit values) in WP bits.
+WP_MAX = 32
 
 # Float scenarios used for range analysis. Times in ticks (Ts = 1 ms).
 RANGE_SCENARIOS = {
@@ -138,7 +141,7 @@ def _largest_frac(fits, total: int) -> int:
 
 
 def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
-    """Pick fraction bits for word length W (8..24) and plant width WP (> W).
+    """Pick fraction bits for word length W (8..24) and plant width WP (W+2..32).
 
     Guarantees: all fractions >= 0, FP >= FS (plant_to_ctrl shifts right),
     FK + FS >= FU (controller output shifts right) and FB + FU <= FA + FP
@@ -147,8 +150,8 @@ def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
     """
     if not W_MIN <= W <= W_MAX:
         raise ValueError(f"W must be in {W_MIN}..{W_MAX}, got {W}")
-    if WP <= W:
-        raise ValueError(f"WP ({WP}) must be wider than W ({W})")
+    if not W + 2 <= WP <= WP_MAX:
+        raise ValueError(f"WP must be in W+2..{WP_MAX} = {W + 2}..{WP_MAX}, got {WP}")
     if mode not in ("nearest", "trunc"):
         raise ValueError(f"unknown rounding mode {mode!r}")
     m = range_maxima()
