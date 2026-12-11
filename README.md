@@ -1,82 +1,230 @@
 # Fixed-Point LQR Controller on FPGA
 
 [![CI](https://github.com/eoD-141/Fixed-Point-LQR-Controller-on-FPGA/actions/workflows/ci.yml/badge.svg)](https://github.com/eoD-141/Fixed-Point-LQR-Controller-on-FPGA/actions/workflows/ci.yml)
+![Verilog-2001](https://img.shields.io/badge/RTL-Verilog--2001-blue)
+![Target](https://img.shields.io/badge/target-DE10--Lite%20%C2%B7%20MAX%2010%2010M50-0071c5)
+![Quartus](https://img.shields.io/badge/Quartus%20Prime-25.1std%20Lite-0071c5)
+![Python](https://img.shields.io/badge/python-3.11-3776ab)
 
-A fixed-point LQR controller for a planar quadrotor, written in Verilog-2001 for the Terasic DE10-Lite (MAX 10, `10M50DAF484C7G`, 50 MHz). The controller and a discrete-time plant model run together on the chip, closing the loop on-chip. A Python model is a bit-exact twin of the RTL, so the hardware can be checked against it sample by sample. This is a portfolio project.
+A discrete-time **LQR flight controller for a planar quadrotor**, written in synthesizable fixed-point Verilog for the Terasic DE10-Lite (Intel MAX 10 `10M50DAF484C7G`, 50 MHz). The controller and a simulated plant are closed in a loop **on the chip**. A Python twin reproduces the RTL arithmetic **bit for bit**, a desktop HMI flies the drone live on that twin and replays any flight through the real Verilog, and a 17-point word-length study plus a 48-build Quartus sweep measure what the fixed-point and hardware choices cost.
 
-## Status
+![HMI: the drone after a 1 m / 0.8 m step and a thrust kick, with the Verilog replay overlaid (magenta) and a 5000-of-5000-tick bit-exact check](docs/img/hmi_live.png)
 
-Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests. The default build compiles in Quartus Prime 25.1std Lite for the DE10-Lite and meets the 50 MHz clock (setup slack +1.074 ns, Fmax 52.84 MHz, 5,391 logic elements, 12 of 288 9-bit multipliers); see [docs/results/quartus_default.md](docs/results/quartus_default.md). Plan 2 of 4 (HMI live mode): a desktop HMI (`python -m hmi`) flies the drone on the bit-exact twin with click-to-set targets, kicks, Q/R retuning (formats follow the gains), word-length and rounding selectors and CSV export; see [docs/hmi.md](docs/hmi.md). Plan 3 of 4 (HMI RTL mode): *Run in RTL* replays the recent flight through the Verilog with cocotb, overlays the RTL traces and checks them tick by tick against the twin.
+*The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
 
-Plan 4 of 4 (nonlinear plant and word-length study): a nonlinear plant with a CORDIC sin/cos, selectable at build time; independent plant and controller rounding; a pipelined adder tree in the core; parallel-safe cocotb tests; the fixed-point word-length study with results in [docs/results/fxp_study.md](docs/results/fxp_study.md); and a Quartus configuration sweep script.
+## Highlights
 
-## Layout
+| | Result | Source |
+| --- | --- | --- |
+| **Timing** | Default build meets the 50 MHz board clock: setup slack **+1.074 ns**, **Fmax 52.84 MHz** (slow 1200 mV 85 °C), 0 unconstrained paths | [quartus_default.md](docs/results/quartus_default.md) |
+| **Area** | **5,391 / 49,760 LEs (11 %)**, 2,399 registers, **12 / 288** 9-bit multipliers (4 %), 0 memory bits | [quartus_default.md](docs/results/quartus_default.md) |
+| **Throughput** | One control tick (controller + plant update) takes **61 clock cycles = 1.22 µs**, inside a 1 ms sample period | [register_map.md](docs/register_map.md) |
+| **Design space** | **48 full Quartus compiles** over W ∈ {8, 12, 16, 18, 20, 24} × N_MAC ∈ {2, 12} × plant ∈ {linear, nonlinear} × MUL_LAT ∈ {0, 2}; every configuration that is built as recommended meets 50 MHz | [quartus_sweep.md](docs/results/quartus_sweep.md) |
+| **Verification** | Closed-loop RTL **equals the Python twin on every tick** for W = 8 … 24 with both plants | [fxp_study.md](docs/results/fxp_study.md) |
+| **Word length** | Error **halves per added bit**; the loop settles from **W = 9–11** (round-to-nearest); at the default **W = 18** the worst RMS position error vs float is **5.0 × 10⁻⁵ m** | [fxp_study.md](docs/results/fxp_study.md) |
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [Results](#results): [Quartus](#quartus-default-build) · [configuration sweep](#configuration-sweep-48-builds) · [word-length study](#word-length-study)
+- [Desktop HMI](#desktop-hmi)
+- [Getting started](#getting-started)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+
+## What it does
+
+The plant is a planar (x–z) quadrotor with two rotors: states `x = [px, pz, θ, vx, vz, ω]`, inputs `u = [F1, F2]`. Its physical parameters come from the Bitcraze Crazyflie 2.0 (mass 27 g, roll inertia 1.66 × 10⁻⁵ kg·m², 0.319 N peak thrust per planar rotor, thrust-to-weight 2.4), each value cited in [`model/params.py`](model/params.py).
+
+The gains `K` come from a discrete LQR (`dlqr`) on the PC, with Bryson's-rule weights and a 1 ms sample period, and are cross-checked in MATLAB ([`matlab/check_gains.m`](matlab/check_gains.m)). On the FPGA, every tick computes
+
+```
+u = clamp( u_ff − K · sat(x − x_ref),  0,  F_max )
+```
+
+and then advances the plant one step with that thrust. There is no physical board or drone in this project: "done" means the design simulates correctly, matches its bit-exact reference, and compiles and meets timing in Quartus for the real device. The top level still drives real DE10-Lite pins (7-segment displays, LEDs, switches and a UART register bridge), so nothing is optimised away and the design is ready for a board.
+
+**Design choices**
+
+- **Parameterised fixed point.** Signed two's-complement, controller word length W = 8 … 24 (default 18, one embedded multiplier per product). Each signal class (state, gain, thrust) gets its own Q format, chosen by a range analysis in [`model/formats.py`](model/formats.py) and emitted into [`rtl/gen/lqr_params.vh`](rtl/gen/lqr_params.vh). Products are accumulated exactly, then rounded (nearest or truncate) and saturated, with sticky saturation flags.
+- **Wider plant.** The on-chip plant uses 32-bit words, so the study measures controller error, not plant error: plant-only error is at most 3.4 % of the W = 18 controller error ([fxp_study.md](docs/results/fxp_study.md), finding 8).
+- **Two plants, one interface.** `PLANT=0` is the ZOH-discretised linear model; `PLANT=1` is the nonlinear model with a CORDIC sin/cos, which shows where LQR's linear assumption breaks.
+- **Area/latency knobs.** `N_MAC` (1, 2, 3, 6 or 12 multiply-accumulate units, with a pipelined adder tree from 6 up) and `MUL_LAT` (0 or 2 multiplier pipeline stages). Results are bit-identical for every setting; only cycle counts change.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    host["Host / cocotb<br/>(UART bridge on the board)"] <-->|32-bit register bus| rf
+    subgraph sys["lqr_system: one control tick every Ts = 1 ms"]
+        rf["regfile<br/>K, x_ref, u_ff, limits,<br/>disturbance, status"]
+        core["lqr_core<br/>e = sat(x − x_ref)<br/>u = clamp(u_ff − K·e)<br/>N_MAC MACs"]
+        plant["plant_linear (PLANT=0)<br/>or plant_nonlinear + CORDIC (PLANT=1)<br/>32-bit state"]
+        tick["tick_gen + sequencer"]
+        rf --> core
+        core -- "u (thrust)" --> plant
+        plant -- "x[k+1]" --> core
+        tick -.-> core
+        tick -.-> plant
+    end
+    sys --> pins["de10lite_top<br/>HEX0–5, LEDR, SW, KEY"]
+```
+
+| Module | Role |
+| --- | --- |
+| [`rtl/lqr_core.v`](rtl/lqr_core.v) | Error, gain multiply-accumulate (N_MAC units, adder tree for N_MAC ≥ 6), feed-forward, round, saturate, clamp |
+| [`rtl/plant_linear.v`](rtl/plant_linear.v) | `x[k+1] = Ad·x[k] + Bd·(u − u_ff + d)` at 32 bits |
+| [`rtl/plant_nonlinear.v`](rtl/plant_nonlinear.v), [`rtl/cordic_sincos.v`](rtl/cordic_sincos.v) | Nonlinear planar-quadrotor dynamics with absolute thrust and CORDIC sin/cos of the pitch angle |
+| [`rtl/fxp_mul.v`](rtl/fxp_mul.v), [`rtl/fxp_round_sat.v`](rtl/fxp_round_sat.v) | Optionally pipelined multiplier; round-to-nearest / truncate and saturate |
+| [`rtl/lqr_system.v`](rtl/lqr_system.v), [`rtl/regfile.v`](rtl/regfile.v), [`rtl/tick_gen.v`](rtl/tick_gen.v) | Sequencer, shadowed register file with atomic commit, sample-period divider |
+| [`rtl/de10lite_top.v`](rtl/de10lite_top.v), [`rtl/uart_bridge.v`](rtl/uart_bridge.v) | Board top level: 7-segment readout of a selected state, status LEDs, UART host bridge |
+
+The register map is in [docs/register_map.md](docs/register_map.md) and the full design rationale in the [architecture spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md).
+
+## Results
+
+All Quartus numbers come from Quartus Prime 25.1std.0 Lite (Build 1129) on the owner's PC; all word-length numbers come from `scripts/fxp_study.py`. Each table below links to the full report.
+
+### Quartus default build
+
+Defaults: W = 18, N_MAC = 2, MUL_LAT = 0, linear plant. Full report: [docs/results/quartus_default.md](docs/results/quartus_default.md).
+
+| Metric | Value |
+| --- | --- |
+| Worst setup slack, clk50, slow 1200 mV 85 °C | **+1.074 ns** (TNS 0.000) |
+| Fmax, slow 85 °C | **52.84 MHz** |
+| Worst hold slack | +0.147 ns (fast 0 °C) |
+| Unconstrained paths | 0 |
+| Logic elements | 5,391 / 49,760 (11 %) |
+| Registers | 2,399 |
+| Embedded 9-bit multipliers | 12 / 288 (4 %) |
+| Memory bits | 0 |
+
+The 45 compiler warnings were reviewed one by one in the report; none affects function or timing.
+
+### Configuration sweep (48 builds)
+
+[`scripts/quartus_sweep.py`](scripts/quartus_sweep.py) compiles each configuration in its own directory and parses the fit and timing summaries. Full table: [docs/results/quartus_sweep.md](docs/results/quartus_sweep.md) ([CSV](docs/results/quartus_sweep.csv)).
+
+| Configuration | Builds | 50 MHz | Worst setup slack (slow 85 °C) | Fmax (slow 85 °C) |
+| --- | --- | --- | --- | --- |
+| Linear plant, MUL_LAT = 0 | 12 | all met | +0.631 to +1.296 ns | 51.63 to 53.46 MHz |
+| Linear plant, MUL_LAT = 2 | 12 | all met | +3.248 to +7.189 ns | 59.69 to 78.06 MHz |
+| Nonlinear plant, MUL_LAT = 0 | 12 | **all fail** | −13.138 to −10.362 ns | 30.18 to 32.94 MHz |
+| Nonlinear plant, MUL_LAT = 2 | 12 | all met | +2.954 to +5.232 ns | 58.66 to 67.71 MHz |
+
+What the sweep shows:
+
+- **The nonlinear plant needs pipelining.** At MUL_LAT = 0 its worst path is the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC is not on it. With MUL_LAT = 2 every nonlinear build passes. Recommended nonlinear build (W = 18, N_MAC = 2, MUL_LAT = 2): 6,769 LEs, +4.488 ns, 64.47 MHz.
+- **Area scales with W and N_MAC.** Logic elements range from 3,039 (W = 8, N_MAC = 2, linear) to 9,745 (W = 24, N_MAC = 12, nonlinear, MUL_LAT = 2), at most 20 % of the device. Twelve MACs instead of two cost 584 to 1,662 more LEs at similar slack.
+- **Multiplier use steps at W = 20.** Above 18 bits a product spans more embedded multipliers: 12 → 22 nine-bit elements at N_MAC = 2, and 32 → 92 at N_MAC = 12.
+- **Hold is met everywhere** (worst +0.140 ns), and no configuration uses memory bits.
+
+### Word-length study
+
+[`model/study.py`](model/study.py) runs the fixed-point closed loop (W = 8 … 24, nearest or truncate) against the float closed loop of the same plant: 2 plants × 2 rounding modes × 17 word lengths × 5 scenarios, 4,000 ticks each. Full report with every table: [docs/results/fxp_study.md](docs/results/fxp_study.md).
+
+![RMS position error vs controller word length, per scenario](docs/results/fxp_study/rms_pos_vs_W.png)
+
+| Finding | Evidence |
+| --- | --- |
+| **The Verilog is the twin.** Closed-loop RTL matched the bit-exact twin on every tick for W = 8 … 24 with both plants, so every number here also describes the hardware. | RTL sweep: 34 passed |
+| **Error halves per bit.** With round-to-nearest, RMS position error falls about 2× per added bit. | linear hover_offset: 1.9 × 10⁻³ m at W = 12, 9.2 × 10⁻⁴ at W = 13, 4.3 × 10⁻⁴ at W = 14 |
+| **Truncation costs about 3 bits.** At W = 18, truncation gives about 10× the error of round-to-nearest, and raises the minimum converging W to 11 in every scenario. | 1.04 × 10⁻⁴ m vs 1.06 × 10⁻⁵ m |
+| **Minimum word length.** The loop settles within 2 cm / 0.02 rad from W = 9–11 on the linear plant and from W = 10 on the nonlinear plant (round-to-nearest). | "Minimum converging W" table |
+| **No word length destabilised the loop.** Every run stayed bounded down to W = 8; below the minimum W the loop sits in a small fixed-point limit cycle instead of settling. | steady-state θ RMS 0.037 rad at W = 8 vs 3.8 × 10⁻⁵ rad at W = 18 (linear) |
+| **W = 18 has large margin.** Its worst RMS position error over the converging scenarios is 5.0 × 10⁻⁵ m. | nonlinear kick, W = 18 |
+| **A 3 m step breaks LQR, not the fixed point.** On the nonlinear plant the *float* LQR loop itself flips the drone, which is the limit of a controller designed on a linearised model. | float max \|state\| 71.9 |
+
+Not covered yet: fraction-bit choices other than the range-analysis default, and resource use per word length beyond the six widths in the Quartus sweep.
+
+## Desktop HMI
+
+`python -m hmi` opens a PySide6 + pyqtgraph app that flies the drone on the bit-exact twin at up to 4× real time, with a float "ghost" drone and a live |fixed − float| error plot.
+
+- **Fly it:** click the view to set a target, push or gust the drone with thrust kicks, pause, reset.
+- **Retune it:** five log sliders scale the Bryson's-rule Q and R; `K` is recomputed with `dlqr`, and a retune that cannot work is refused with the reason.
+- **Change the arithmetic:** word length 8–24 bits and nearest/truncate rounding, with the resulting Q formats and saturation lamps (the same bits as the RTL `STATUS` register).
+- **Check the hardware:** *Run in RTL* replays the last 1–30 s through the Verilog with cocotb and Icarus, overlays the RTL traces and compares them tick by tick with the twin.
+- **Export:** every tick to CSV, with the formats of each segment.
+
+User guide: [docs/hmi.md](docs/hmi.md).
+
+## Getting started
+
+Python, cocotb and Icarus run on Linux (WSL on Windows works); Quartus runs on Windows.
+
+```bash
+sudo apt install iverilog python3-venv
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+pip install -r requirements-hmi.txt      # HMI
+pip install -r requirements-study.txt    # word-length study plots
+```
+
+**Run the tests** (Python model, HMI and cocotb RTL tests; CI runs the same command on Ubuntu 24.04, Python 3.11):
+
+```bash
+python -m pytest tests sim -q -n auto
+```
+
+The simulator is chosen with `SIM` (default `icarus`). Cocotb build directories are keyed on the generator arguments, so parallel runs do not collide.
+
+**Fly the drone:**
+
+```bash
+python -m hmi
+```
+
+**Regenerate parameters** for another word length (the committed files must stay the W = 18 output; CI checks this with `scripts/check_generated.py`):
+
+```bash
+python -m model.gen_params --W 18                                                     # committed default
+python -m model.gen_params --W 14 --out-vh /tmp/lqr_params.vh --out-json /tmp/default.json
+```
+
+Options: `--WP` (plant word length, default 32), `--mode nearest|trunc` (controller rounding), `--pmode` (plant rounding).
+
+**Reproduce the word-length study:**
+
+```bash
+python scripts/fxp_study.py --jobs 4 --rtl --out docs/results/fxp_study
+```
+
+**Build in Quartus** (Windows, Quartus Prime Lite with MAX 10 support), from a Quartus command shell:
+
+```bat
+cd quartus
+quartus_sh -t build.tcl
+```
+
+**Sweep configurations** (each entry is a full compile):
+
+```bat
+python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1 --mul-lat 0 2
+```
+
+Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear; use `MUL_LAT=2` with 1), `N_MAC`, `MUL_LAT`. See [quartus/README.md](quartus/README.md).
+
+## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `model/` | Python model: physical parameters (`params.py`), fixed-point formats, bit-exact twin (`twin.py`), float nonlinear plant (`nonlinear.py`), nonlinear integer twin with CORDIC (`twin_nl.py`), word-length study (`study.py`), parameter generator (`gen_params.py`) |
-| `scripts/` | `check_generated.py`, `fxp_study.py` (word-length study driver), `quartus_sweep.py` (Quartus configuration sweep) |
-| `rtl/` | Verilog-2001 sources; `rtl/gen/lqr_params.vh` is generated (W=18) |
-| `tests/` | pytest tests of the model and project files |
-| `sim/` | cocotb RTL tests with pytest runners; `sim/vectors/` holds generated vectors |
-| `quartus/` | Quartus project for the DE10-Lite (see `quartus/README.md`) |
-| `docs/` | Register map, results (`docs/results/`), design spec, implementation plans, HMI guide (`hmi.md`) |
-| `matlab/` | MATLAB reference scripts |
-| `hmi/` | Desktop HMI (PySide6 + pyqtgraph): engine on the twin, drone view, plots, controls |
+| [`rtl/`](rtl/) | Synthesizable Verilog-2001; `rtl/gen/lqr_params.vh` is generated (W = 18) |
+| [`model/`](model/) | Physical parameters with citations, Q-format range analysis, bit-exact twins (`twin.py`, `twin_nl.py`), float nonlinear model, word-length study, parameter generator |
+| [`sim/`](sim/) | cocotb RTL tests (bit-exact against the twin) and generated vectors |
+| [`tests/`](tests/) | pytest tests of the model, HMI, sweep script and Quartus project files |
+| [`hmi/`](hmi/) | Desktop HMI: engine on the twin, drone view, plots, controls, RTL replay |
+| [`scripts/`](scripts/) | Word-length study driver, Quartus sweep, generated-file check |
+| [`quartus/`](quartus/) | DE10-Lite project: `.qsf` with cited pin assignments, `.sdc`, batch build script |
+| [`matlab/`](matlab/) | MATLAB cross-check of the gains |
+| [`docs/`](docs/) | Results, register map, HMI guide, design spec and implementation plans |
 
-Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), implementation plans [1](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md), [2](docs/superpowers/plans/2026-12-11-hmi-live-mode.md), [3](docs/superpowers/plans/2026-12-11-hmi-rtl-mode.md) and [4](docs/superpowers/plans/2026-12-11-nonlinear-plant-and-fxp-study.md), [HMI guide](docs/hmi.md), [register map](docs/register_map.md).
+## Documentation
 
-## Setup (WSL, Ubuntu)
-
-    sudo apt install iverilog python3-venv
-    python3 -m venv .venv
-    . .venv/bin/activate
-    pip install -r requirements.txt
-    pip install -r requirements-hmi.txt     # for the HMI only
-
-Python, cocotb and Icarus run in WSL; Quartus runs on Windows.
-
-## Run the tests
-
-    python -m pytest tests sim -v
-
-or, in parallel (CI runs `python -m pytest tests sim -v -n auto`):
-
-    python -m pytest tests sim -q -n auto
-
-The cocotb build directories are keyed on the generator arguments, so parallel runs do not collide. The simulator is chosen by the `SIM` environment variable (default `icarus`). CI runs the same command on GitHub Actions (Ubuntu 24.04, Python 3.11), after checking that the committed generated files are current.
-
-## Regenerate parameters
-
-    python -m model.gen_params --W 18
-
-writes `rtl/gen/lqr_params.vh` and `sim/vectors/default.json`. Options: `--WP` (plant word length, default 32), `--mode nearest|trunc`, `--out-vh`, `--out-json`. W is supported from 8 to 24. For another word length, write to a scratch path so the committed W=18 files stay unchanged:
-
-    python -m model.gen_params --W 14 --out-vh /tmp/lqr_params.vh --out-json /tmp/default.json
-
-The committed files must be the W=18 output; CI checks this with `python scripts/check_generated.py` (exact match for the header and all integer constants, a 1e-9 relative tolerance for the reference float matrices, which differ in the last digits between numpy/scipy versions).
-
-## Nonlinear plant
-
-`lqr_system` and `de10lite_top` take a build-time parameter `PLANT`: `0` (default) is the linear plant (`rtl/plant_linear.v`), `1` is the nonlinear planar quadrotor (`rtl/plant_nonlinear.v`, with `rtl/cordic_sincos.v` for sin and cos of the pitch angle). The nonlinear plant uses absolute thrust F = u + d (same ports as the linear plant; `uhover_flat` is unused) and a constant-acceleration step per tick. The float reference is `model/nonlinear.py` and the bit-exact integer twin is `model/twin_nl.py`; the RTL matches the twin bit for bit (`sim/test_cordic.py`, `sim/test_plant_nonlinear.py`, `sim/test_lqr_system_nl.py`). The default build (`PLANT=0`) keeps its cycle timing.
-
-Controller rounding (`ROUND`, `--mode`) and plant rounding (`PROUND`, `--pmode`) are independent and both default to nearest. For `lqr_core` with `N_MAC >= 6` the sum of products uses a pipelined balanced adder tree (one extra cycle).
-
-## Word-length study
-
-`model/study.py` compares the fixed-point controller (word length W = 8 to 24, nearest or trunc rounding) with the float controller on the linear and the nonlinear plant. `scripts/fxp_study.py` runs the grid and writes tables, plots and `results.csv`. It needs matplotlib:
-
-    pip install -r requirements-study.txt
-    python scripts/fxp_study.py --jobs 4 --rtl --out docs/results/fxp_study
-
-Options: `--W`, `--modes`, `--plants` restrict the grid; `--rtl` also runs the RTL bit-exactness sweep (pytest, `sim/test_study_rtl.py`). Output goes to `docs/results/fxp_study/` (`results.csv`, `baseline.csv`, plots) and `docs/results/fxp_study.md`. The findings text in that file lives between the `FINDINGS` markers and is written by hand; re-runs preserve it. Results: [docs/results/fxp_study.md](docs/results/fxp_study.md).
-
-## Build in Quartus
-
-See [quartus/README.md](quartus/README.md). Results of the default build are in [docs/results/quartus_default.md](docs/results/quartus_default.md).
-
-`scripts/quartus_sweep.py` compiles a grid of (W, N_MAC, PLANT) configurations and collects the fit and timing summaries into `docs/results/quartus_sweep.csv`; run it on the machine with Quartus (see [docs/results/quartus_sweep.md](docs/results/quartus_sweep.md)). The 48-build sweep (2026-12-11) shows the linear plant meets 50 MHz in every configuration, while the nonlinear plant (`PLANT=1`) needs `MUL_LAT=2`: it fails by 10 to 13 ns at `MUL_LAT=0`. `--dry-run` only prepares the directories and prints the commands.
-
-## Physical parameters
-
-The quadrotor parameters come from the source cited in `SOURCE` in `model/params.py`, with per-value provenance notes there. No physical constant is used without a cited source.
+- [Architecture design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md)
+- [Register map](docs/register_map.md)
+- [HMI user guide](docs/hmi.md)
+- Results: [Quartus default build](docs/results/quartus_default.md) · [Quartus sweep](docs/results/quartus_sweep.md) · [word-length study](docs/results/fxp_study.md)
+- Implementation plans: [1 core and closed loop](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md) · [2 HMI live mode](docs/superpowers/plans/2026-12-11-hmi-live-mode.md) · [3 HMI RTL mode](docs/superpowers/plans/2026-12-11-hmi-rtl-mode.md) · [4 nonlinear plant and word-length study](docs/superpowers/plans/2026-12-11-nonlinear-plant-and-fxp-study.md)
