@@ -50,6 +50,7 @@ module regfile #(
     input                 load_ack,     // plant loads x0_flat this cycle
     input      [6*WP-1:0] x_flat,       // plant state (read-back)
     input      [2*W-1:0]  u_flat,       // last thrusts (read-back)
+    output      [4:0]     status_o,     // STATUS register (LED tap)
     output                run,
     output                step_req,
     output                load_req,
@@ -89,6 +90,7 @@ module regfile #(
     reg  [W-1:0]    umin_sh, umax_sh;
     reg  [2*W-1:0]  d_arm;
 
+    assign status_o = status;
     assign run      = run_r;
     assign step_req = step_r;
     assign load_req = load_r;
