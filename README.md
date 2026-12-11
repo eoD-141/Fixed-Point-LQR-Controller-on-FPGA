@@ -45,7 +45,7 @@ writes `rtl/gen/lqr_params.vh` and `sim/vectors/default.json`. Options: `--WP` (
 
     python -m model.gen_params --W 14 --out-vh /tmp/lqr_params.vh --out-json /tmp/default.json
 
-The committed files must be the W=18 output; CI fails otherwise.
+The committed files must be the W=18 output; CI checks this with `python scripts/check_generated.py` (exact match for the header and all integer constants, a 1e-9 relative tolerance for the reference float matrices, which differ in the last digits between numpy/scipy versions).
 
 ## Build in Quartus
 
