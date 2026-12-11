@@ -26,4 +26,4 @@ jobs:
         run: python scripts/check_generated.py
 
       - name: Model, RTL and cocotb tests
-        run: python -m pytest tests sim -v
+        run: python -m pytest tests sim -v -n auto

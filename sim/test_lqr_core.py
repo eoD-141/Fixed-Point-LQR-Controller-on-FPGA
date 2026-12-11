@@ -29,8 +29,8 @@ MAX_CYCLES = 100
 
 
 def _gen_dir(W):
-    from conftest import gen_dir
-    return gen_dir(W)
+    from conftest import gen_default_json_dir
+    return gen_default_json_dir(W)
 
 
 def _params():

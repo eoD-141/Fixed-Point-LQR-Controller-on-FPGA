@@ -130,9 +130,9 @@ async def setup_scenario(dut, x0, x_ref):
 def build_setup():
     """(params, Formats, Consts) of the build under test, from env LQR_PARAMS (set by
     conftest.build_and_test) and the per-W default.json next to the generated header."""
-    from conftest import gen_dir
+    from conftest import gen_default_json_dir
     p = json.loads(os.environ["LQR_PARAMS"])
-    data = json.loads((gen_dir(p["W"]) / "default.json").read_text())
+    data = json.loads((gen_default_json_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
                 FA=fm["FA"], FB=fm["FB"], mode=fm["mode"])
