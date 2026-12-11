@@ -1,6 +1,6 @@
 # Fixed-Point LQR Controller on FPGA: Architecture Design
 
-Date: 2026-12-11 · Status: draft for approval · Owner: Eyad
+Date: 2026-12-11 · Status: approved by Eyad 2026-12-11 · Owner: Eyad
 
 ## 1. Intent and why
 
