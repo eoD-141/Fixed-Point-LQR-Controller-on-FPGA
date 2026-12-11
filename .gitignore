@@ -15,3 +15,4 @@ quartus/*.qdf
 quartus/*.rpt
 quartus/*.summary
 quartus/c5_pin_model_dump.txt
+.venv/
