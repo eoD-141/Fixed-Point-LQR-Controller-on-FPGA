@@ -1,0 +1,5 @@
+numpy
+scipy
+control
+pytest
+cocotb>=2.0
