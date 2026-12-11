@@ -58,6 +58,8 @@ def test_infeasible_K_rejected(K, match):
         choose(18, K=K)
 
 
-def test_K_too_large_for_word_length():
-    with pytest.raises(ValueError, match="does not fit 8-bit words"):
-        choose(8, K=K0 * 1000)
+def test_K_too_large_for_word_length(monkeypatch):
+    m = dict(formats.range_maxima(), gain=100.0)          # 2 x 100 needs 9 bits with sign
+    monkeypatch.setattr(formats, "range_maxima", lambda K=None: m)
+    with pytest.raises(ValueError, match="gain range 100 .* does not fit 8-bit words"):
+        choose(8, K=K0)
