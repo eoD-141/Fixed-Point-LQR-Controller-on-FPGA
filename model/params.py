@@ -1,6 +1,6 @@
 """Physical parameters of the planar quadrotor (Crazyflie 2.x class, 27 g nano quad).
 
-SOURCE (URL actually opened; see per-value notes below for what each gave):
+See SOURCE (URL actually opened) and the per-value provenance notes below.
 """
 import numpy as np
 
@@ -23,7 +23,7 @@ SOURCE = "https://arxiv.org/pdf/2404.07837"
 #    #60, https://www.github.com/bitcraze/crazyflie-simulation/issues/60):
 #        thrust_per_motor[N] = 2.130295e-11*cmd^2 + 1.032633e-6*cmd + 5.484560e-4
 #    with cmd the 16-bit motor command (0..65535). Evaluated at cmd=65535 this
-#    gives 0.15983 N per motor.
+#    gives 0.15971 N per motor.
 #  * Geometry: Bitcraze Crazyflie 2.1 datasheet
 #    (https://www.bitcraze.io/documentation/hardware/crazyflie_2_1/crazyflie_2_1-datasheet.pdf)
 #    gives motor-to-motor size 92x92 mm. ASSUMPTION (not verifiable from the
@@ -37,7 +37,7 @@ SOURCE = "https://arxiv.org/pdf/2404.07837"
 #  * Rotor 1 / rotor 2 = the two motors on each side of the roll axis; each
 #    planar "rotor" is therefore a pair of motors. L is the lateral lever arm
 #    of each pair: 0.046 m * sin(45 deg) = 0.03253 m.
-#  * F_max = 2 motors * 0.15983 N = 0.31966 N per planar rotor (derived from
+#  * F_max = 2 motors * 0.15971 N = 0.31943 N per planar rotor (derived from
 #    the thrust fit at full command). Hover per rotor = m*g/2 = 0.1324 N, so
 #    max thrust/weight = 2.4.
 #  * g = 9.81 m/s^2 (standard). Ts = 1 ms (design choice, spec section 5).
