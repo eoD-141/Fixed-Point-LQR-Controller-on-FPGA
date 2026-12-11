@@ -6,17 +6,18 @@ import sys
 
 import numpy as np
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow,
-                               QScrollArea, QSplitter, QWidget)
+from PySide6.QtGui import QFont, QKeySequence, QShortcut
+from PySide6.QtWidgets import (QApplication, QFileDialog, QLabel, QMainWindow, QPushButton,
+                               QScrollArea, QSplitter)
 
 from hmi.controls import ControlPanel
 from hmi.drone_view import TRAIL_S, DroneView
-from hmi.engine import ARENA, TS, Engine
+from hmi.engine import ARENA, STATE_NAMES, TS, Engine
 from hmi.plots import LivePlots
 
 FRAME_MS = 33                 # ~30 frames per second
-MAX_TICKS_PER_FRAME = 200     # keeps a frame short if the machine falls behind
+MAX_DT_S = 0.1                # a late frame catches up at most this much wall time
+MAX_TICKS_PER_FRAME = 400     # = MAX_DT_S * 4x / Ts: the fastest speed still keeps real time
 WINDOW_S = 10.0               # plot window
 NUDGE_M = 0.1                 # arrow keys move the target by this much
 
@@ -38,8 +39,17 @@ class MainWindow(QMainWindow):
         scroll.setWidget(self.controls)
         scroll.setWidgetResizable(True)
         scroll.setMinimumWidth(360)
+        self.readout = QLabel("")
+        self.readout.setFont(QFont("monospace", 9))
+        self.readout.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.readout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        left = QSplitter(Qt.Vertical)
+        left.addWidget(self.view)
+        left.addWidget(self.readout)
+        left.setStretchFactor(0, 1)
+        left.setStretchFactor(1, 0)
         split = QSplitter(Qt.Horizontal)
-        for w in (self.view, self.plots, scroll):
+        for w in (left, self.plots, scroll):
             split.addWidget(w)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 4)
@@ -47,7 +57,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(split)
         self.status = QLabel("")
         self.statusBar().addWidget(self.status, 1)
-        self.resize(1500, 850)
+        avail = QApplication.primaryScreen().availableGeometry()
+        self.resize(min(1500, avail.width() - 40), min(850, avail.height() - 60))
 
         c = self.controls
         c.run_toggled.connect(self.set_running)
@@ -73,25 +84,38 @@ class MainWindow(QMainWindow):
         self.redraw()
 
     def _shortcuts(self):
+        """Ctrl+E is a real shortcut. The single keys are handled in keyPressEvent, which only
+        sees keys the focused widget does not use, so typing in a spin box or moving a slider
+        with the arrow keys never flies the drone. Buttons take no focus, and the drone view
+        holds it by default, so the keys work after any click."""
         c = self.controls
-        keys = {
-            "Space": lambda: c.run_btn.toggle(),
-            "R": self.reset,
-            "A": lambda: c.kick_buttons["Push left"].click(),
-            "D": lambda: c.kick_buttons["Push right"].click(),
-            "W": lambda: c.kick_buttons["Gust up"].click(),
-            "S": lambda: c.kick_buttons["Gust down"].click(),
-            "Left": lambda: self.nudge(-NUDGE_M, 0),
-            "Right": lambda: self.nudge(NUDGE_M, 0),
-            "Up": lambda: self.nudge(0, NUDGE_M),
-            "Down": lambda: self.nudge(0, -NUDGE_M),
-            "Ctrl+E": self.export,
+        self._keys = {
+            Qt.Key_Space: lambda: c.run_btn.toggle(),
+            Qt.Key_R: self.reset,
+            Qt.Key_A: lambda: c.kick_buttons["Push left"].click(),
+            Qt.Key_D: lambda: c.kick_buttons["Push right"].click(),
+            Qt.Key_W: lambda: c.kick_buttons["Gust up"].click(),
+            Qt.Key_S: lambda: c.kick_buttons["Gust down"].click(),
+            Qt.Key_Left: lambda: self.nudge(-NUDGE_M, 0),
+            Qt.Key_Right: lambda: self.nudge(NUDGE_M, 0),
+            Qt.Key_Up: lambda: self.nudge(0, NUDGE_M),
+            Qt.Key_Down: lambda: self.nudge(0, -NUDGE_M),
         }
-        self._sc = []
-        for k, fn in keys.items():
-            s = QShortcut(QKeySequence(k), self)
-            s.activated.connect(fn)
-            self._sc.append(s)
+        self._export_sc = QShortcut(QKeySequence("Ctrl+E"), self)
+        self._export_sc.activated.connect(self.export)
+        for b in c.findChildren(QPushButton):
+            b.setFocusPolicy(Qt.NoFocus)
+        self.view.setFocusPolicy(Qt.StrongFocus)
+        self.view.target_clicked.connect(lambda *_: self.view.setFocus())
+        self.view.setFocus()
+
+    def keyPressEvent(self, ev):
+        fn = self._keys.get(ev.key()) if not (ev.modifiers() & ~Qt.KeypadModifier) else None
+        if fn is None:
+            super().keyPressEvent(ev)
+            return
+        fn()
+        ev.accept()
 
     # -------------------------------------------------------------- commands
     def set_running(self, on: bool):
@@ -139,6 +163,7 @@ class MainWindow(QMainWindow):
 
     def reset(self):
         self.engine.reset()
+        self._carry = 0.0
         self.controls.show_setpoint(0.0, 0.0)
         self.controls.show_message("reset: hover at the origin")
         self.plots.set_overlay(None)
@@ -156,7 +181,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ loop
     def _on_timer(self):
-        dt = min(self._clock.restart() / 1000.0, 0.1)
+        dt = min(self._clock.restart() / 1000.0, MAX_DT_S)
         self.advance(dt)
 
     def advance(self, dt_s: float):
@@ -183,11 +208,31 @@ class MainWindow(QMainWindow):
             u_hover = np.array(e.consts.u_hover, float) * 2.0 ** -e.fmt.FU
             self.view.update_view(e.x_phys, e.x_ref_phys, u_hover, self.F_max)
         self.controls.show_flags(e.sticky_flags)
+        self._update_readout(a)
         f = e.fmt
         self.status.setText(
-            f"t = {e.tick * TS:8.3f} s   tick {e.tick}   speed {self.speed:g}x"
+            f"t = {e.tick * TS:.3f} s   tick {e.tick}   speed {self.speed:g}x"
             f"{'' if self.running else ' (paused)'}   W={f.W} {f.mode}   "
             f"segment {len(e.segments)}   live: bit-exact twin")
+
+
+    UNITS = ("m", "m", "deg", "m/s", "m/s", "deg/s")
+
+    def _update_readout(self, a):
+        e = self.engine
+        if not len(a["t"]):
+            self.readout.setText("")
+            return
+        x, xf, u = a["x"][-1], a["x_float"][-1], a["u"][-1]
+        deg = np.array([1, 1, 180 / np.pi, 1, 1, 180 / np.pi])
+        lines = [f"{'':6}{'fixed (twin)':>14}{'float':>12}"]
+        for i, n in enumerate(STATE_NAMES):
+            lines.append(f"{n:<6}{x[i] * deg[i]:>11.4f} {self.UNITS[i]:<5}{xf[i] * deg[i]:>9.4f}")
+        lines.append(f"F1, F2  {u[0]:.4f}  {u[1]:.4f} N")
+        lines.append(f"K (float; stored as Q{e.fmt.W}.{e.fmt.FK}):")
+        for r in range(2):
+            lines.append(" ".join(f"{v:8.3f}" for v in e.K_float[r]))
+        self.readout.setText("\n".join(lines))
 
 
 def main(argv=None):
