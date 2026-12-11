@@ -8,6 +8,8 @@ header into their build directory (ruling R2); the committed rtl/gen copy is W=1
 """
 import argparse
 import json
+import os
+import secrets
 from pathlib import Path
 
 from model import formats, params, twin
@@ -70,6 +72,26 @@ def render_vh(f: formats.Formats, c: twin.Consts) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _write_atomic(path: Path, text: str):
+    """Write `text` to `path` atomically (temp file in the same dir + os.replace).
+
+    Concurrent writers/readers never see a partial file; identical content is not rewritten.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if path.read_text() == text:
+            return
+    except FileNotFoundError:
+        pass
+    tmp = path.with_name(f"{path.name}.tmp.{os.getpid()}.{secrets.token_hex(4)}")
+    try:
+        tmp.write_text(text)
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def main(W: int = 18, WP: int = 32, out_vh=DEFAULT_VH, out_json=DEFAULT_JSON,
          mode: str = "nearest"):
     """Write the Verilog header and JSON vectors; returns (Formats, Consts)."""
@@ -87,8 +109,7 @@ def main(W: int = 18, WP: int = 32, out_vh=DEFAULT_VH, out_json=DEFAULT_JSON,
     }
     for path, text in ((out_vh, render_vh(f, c)), (out_json, json.dumps(data, indent=1) + "\n")):
         path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        _write_atomic(path, text)
     return f, c
 
 
