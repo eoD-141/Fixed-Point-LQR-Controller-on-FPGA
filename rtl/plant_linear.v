@@ -11,11 +11,11 @@
 // through the lqr_system wiring), not bus-loadable. The parameters W, WP, FP, FA, FB, FU, ROUND
 // default to the header's values and MUST match it (a simulation-only check reports mismatches).
 //
-// Ports: element i of a flat vector is at [i*w +: w] (w = WP for x, W for u/uff/d).
-//   uff_flat  the physical HOVER thrust u_hover (ruling R1), 2 x W; lqr_system ties it to
-//             `LQR_UHOVER. It is NOT the tunable feed-forward register of the controller.
+// Ports: element i of a flat vector is at [i*w +: w] (w = WP for x, W for u/uhover/d).
+//   uhover_flat  the physical HOVER thrust u_hover (ruling R1), 2 x W; lqr_system ties it
+//             to `LQR_UHOVER. It is NOT the tunable feed-forward register of the controller.
 //   load      while idle, x <= x_init_flat, sat <= 0 (takes priority over start; ignored while busy).
-//   start     while idle, snapshots u, uff, d and begins a step; ignored while busy.
+//   start     while idle, snapshots u, uhover, d and begins a step; ignored while busy.
 //   x_flat    current plant state; changes only on the done edge, a load, or reset.
 //   done      1-cycle pulse on the edge that commits x_flat.
 //   sat       set when any new state saturated to WP bits; cleared when a step starts or on
@@ -60,7 +60,7 @@ module plant_linear #(
     input                 load,
     input  [6*WP-1:0]     x_init_flat,
     input  [2*W-1:0]      u_flat,
-    input  [2*W-1:0]      uff_flat,
+    input  [2*W-1:0]      uhover_flat,
     input  [2*W-1:0]      d_flat,
     output reg            busy,
     output reg            done,
@@ -102,7 +102,7 @@ module plant_linear #(
 
     // du = u - u_hover + d, exact: three W-bit terms need W+2 bits
     wire signed [W-1:0] u0 = u_flat[0 +: W],   u1 = u_flat[W +: W];
-    wire signed [W-1:0] h0 = uff_flat[0 +: W], h1 = uff_flat[W +: W];
+    wire signed [W-1:0] h0 = uhover_flat[0 +: W], h1 = uhover_flat[W +: W];
     wire signed [W-1:0] e0 = d_flat[0 +: W],   e1 = d_flat[W +: W];
     wire signed [WP-1:0] du0_c = $signed(u0) - $signed(h0) + $signed(e0);
     wire signed [WP-1:0] du1_c = $signed(u1) - $signed(h1) + $signed(e1);
