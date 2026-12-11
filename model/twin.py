@@ -108,7 +108,7 @@ def plant_step(x_p: list, u: list, d: list, c: Consts, f: Formats) -> tuple:
         du_j   = u_j - u_hover_j + d_j                       # exact, WP bits, frac FU
         accp_i = sum_j Ad_ij*x_p_j  +  sum_j (Bd_ij*du_j) << (FA+FP-FB-FU)
                                                              # exact, frac FA+FP
-        x_p'_i = sat_WP(round_shift(accp_i, FA))             # frac FP
+        x_p'_i = sat_WP(round_shift(accp_i, FA))             # frac FP, rounded with f.pmode
 
     u, u_hover and d are thrust-format (W, FU) words; u_hover is the physical
     hover thrust, not the controller's tunable u_ff. sat is True if any state
@@ -126,7 +126,7 @@ def plant_step(x_p: list, u: list, d: list, c: Consts, f: Formats) -> tuple:
     for i in range(6):
         acc = sum(c.Ad[i][j] * x_p[j] for j in range(6))
         acc += sum((c.Bd[i][j] * du[j]) << sh for j in range(2))
-        xi, s = saturate(round_shift(acc, f.FA, f.mode), f.WP)
+        xi, s = saturate(round_shift(acc, f.FA, f.pmode), f.WP)
         sat = sat or s
         x_next.append(xi)
     return x_next, sat

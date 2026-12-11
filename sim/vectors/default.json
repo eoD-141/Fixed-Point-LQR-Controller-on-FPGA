@@ -8,7 +8,8 @@
   "FP": 27,
   "FA": 30,
   "FB": 30,
-  "mode": "nearest"
+  "mode": "nearest",
+  "pmode": "nearest"
  },
  "K": [
   [

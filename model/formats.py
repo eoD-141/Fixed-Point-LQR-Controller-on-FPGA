@@ -54,7 +54,8 @@ class Formats:
     FP: int       # plant state fraction bits
     FA: int       # Ad fraction bits (stored in WP-bit words)
     FB: int       # Bd fraction bits (stored in WP-bit words)
-    mode: str = "nearest"   # rounding: "nearest" or "trunc"
+    mode: str = "nearest"   # controller rounding (ctrl_step, plant_to_ctrl): "nearest" or "trunc"
+    pmode: str = "nearest"  # plant rounding (plant_step): "nearest" or "trunc"
 
     @property
     def qs(self) -> QFormat:
@@ -140,7 +141,7 @@ def _largest_frac(fits, total: int) -> int:
     return F
 
 
-def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
+def choose(W: int, WP: int = 32, mode: str = "nearest", pmode: str = "nearest") -> Formats:
     """Pick fraction bits for word length W (8..24) and plant width WP (W+2..32).
 
     Guarantees: all fractions >= 0, FP >= FS (plant_to_ctrl shifts right),
@@ -154,6 +155,8 @@ def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
         raise ValueError(f"WP must be in W+2..{WP_MAX} = {W + 2}..{WP_MAX}, got {WP}")
     if mode not in ("nearest", "trunc"):
         raise ValueError(f"unknown rounding mode {mode!r}")
+    if pmode not in ("nearest", "trunc"):
+        raise ValueError(f"unknown plant rounding mode {pmode!r}")
     m = range_maxima()
     FS = _frac_signal(m["state"], W)
     FK = _frac_signal(m["gain"], W)
@@ -161,7 +164,8 @@ def choose(W: int, WP: int = 32, mode: str = "nearest") -> Formats:
     FP = _frac_signal(m["state"], WP)
     FA = _frac_const(m["Ad"], WP)
     FB = min(_frac_const(m["Bd"], WP), FA + FP - FU)
-    f = Formats(W=W, FS=FS, FK=FK, FU=FU, WP=WP, FP=FP, FA=FA, FB=FB, mode=mode)
+    f = Formats(W=W, FS=FS, FK=FK, FU=FU, WP=WP, FP=FP, FA=FA, FB=FB, mode=mode,
+                pmode=pmode)
     if not (FB >= 0 and FP >= FS and FK + FS >= FU):
         raise ValueError(f"no consistent formats for W={W}, WP={WP}: {f}")
     return f

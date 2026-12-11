@@ -43,7 +43,8 @@ def _setup():
     data = json.loads((_gen_dir(p["W"]) / "default.json").read_text())
     fm = data["formats"]
     f = Formats(W=fm["W"], FS=fm["FS"], FK=fm["FK"], FU=fm["FU"], WP=fm["WP"], FP=fm["FP"],
-                FA=fm["FA"], FB=fm["FB"], mode="nearest" if p["ROUND"] else "trunc")
+                FA=fm["FA"], FB=fm["FB"], mode=fm["mode"],
+                pmode="nearest" if p["ROUND"] else "trunc")
     assert (f.W, f.WP, f.FP, f.FA, f.FB, f.FU) == (p["W"], p["WP"], p["FP"], p["FA"], p["FB"], p["FU"])
     c = twin.Consts(K=data["K"], Ad=data["Ad"], Bd=data["Bd"], u_ff=data["u_ff"],
                     u_hover=data["u_hover"], u_min=data["u_min"], u_max=data["u_max"])

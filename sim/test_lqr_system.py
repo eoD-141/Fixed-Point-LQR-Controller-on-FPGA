@@ -328,14 +328,16 @@ ALL_BUT_RATE = ["id_and_defaults", "shadow_update_atomic", "commit_pending", "st
                 "load_x0_and_soft_reset"] + SCENARIO_TESTS
 
 
-def _run(W, n_mac, mul_lat, div, testcase):
+def _run(W, n_mac, mul_lat, div, testcase, rnd=(1, 1)):
     """Build and run; also checks that every requested cocotb test actually ran (a name that
     matches nothing would otherwise pass silently)."""
     import xml.etree.ElementTree as ET
     from conftest import build_and_test, gen_params_for
-    gdir, _ = gen_params_for(W)
+    modes = ["nearest" if r else "trunc" for r in rnd]
+    gdir, _ = gen_params_for(W, mode=modes[0], pmode=modes[1])
     xml = build_and_test("lqr_system", SRC,
-                         {"W": W, "N_MAC": n_mac, "MUL_LAT": mul_lat, "DIV": div},
+                         {"W": W, "N_MAC": n_mac, "MUL_LAT": mul_lat, "DIV": div,
+                          "ROUND": rnd[0], "PROUND": rnd[1]},
                          "test_lqr_system", includes=[str(gdir)], testcase=testcase)
     ran = [tc.get("name") for tc in ET.parse(xml).getroot().iter("testcase")]
     assert sorted(ran) == sorted(testcase), f"ran {ran}, requested {testcase}"
@@ -356,3 +358,10 @@ def test_scenario_bit_exact_formats(W, n_mac, mul_lat):
 @pytest.mark.parametrize("div", [100, 40])
 def test_tick_rate(div):
     _run(18, 2, 0, div, ["tick_rate"])
+
+
+@pytest.mark.parametrize("rnd", [(0, 1), (1, 0)])
+def test_system_mixed_rounding(rnd):
+    """Controller (ROUND) and plant (PROUND) rounding are independent; RTL == twin every tick."""
+    _run(18, 2, 0, 50000, [f"scenario_bit_exact/scenario={n}" for n in ("step_x", "kick")],
+         rnd=rnd)
