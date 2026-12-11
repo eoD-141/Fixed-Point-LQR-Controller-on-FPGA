@@ -60,7 +60,9 @@ module cordic_sincos #(
 
     wire signed [WC-1:0] xs   = xc >>> it;
     wire signed [WC-1:0] ys   = yc >>> it;
-    wire signed [WC-1:0] at   = ATAN[it*WC +: WC];
+    // table index clamped so the idle state (it == NC) never reads past the table
+    wire        [CW-1:0] ati  = (it < NC) ? it : {CW{1'b0}};
+    wire signed [WC-1:0] at   = ATAN[ati*WC +: WC];
     wire                 zpos = ~zc[WC-1];                      // z >= 0
     wire signed [WC-1:0] x_n  = zpos ? xc - ys : xc + ys;
     wire signed [WC-1:0] y_n  = zpos ? yc + xs : yc - xs;
