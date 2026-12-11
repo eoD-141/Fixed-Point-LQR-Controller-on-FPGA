@@ -17,6 +17,27 @@ into the returned flag)::
     for (p, v, dv) in ((0,3,dvx), (1,4,dvz), (2,5,dw)):
         h     = x_p[v] + rs(dv, 1)                               # exact
         x'[p] = sat(x_p[p] + rs(KTS*h, FTS));  x'[v] = sat(x_p[v] + dv)
+
+Intermediate widths (signed bits; measured at W=18, WP=32 and held by rtl/plant_nonlinear.v
+without wrap, which is bit-exact with this code at W in {8, 18, 24}, WP in {24, 32})::
+
+    value                             bits      RTL
+    S, D                              W+2       exact
+    t during the wrap, folded t       WP        t-TWO_PI only if t>PI, t+TWO_PI only if t<-PI
+    CORDIC xc, yc, z                  WP        |xc|,|yc| <= 2^FC + a few LSB, FC = WP-2
+    cs (negated when neg)             WP        multiplier operand B is WP+1 bits
+    KTM*S, KTLI*D                     ~W+WP+2   product 2WP+1 bits (fxp_mul WP x WP+1)
+    rs(KTM*S,.), rs(KTLI*D,.)         can exceed WP at large W (pre-sat 2WP+3 bits in RTL)
+    Sm*sn, Sm*cs                      ~2WP
+    -rs(Sm*sn,FC), rs(Sm*cs,FC)-TG    WP+1      (|sn|,|cs| may exceed 2^FC by a few LSB)
+    h = x_p[v] + rs(dv, 1)            WP+1      multiplier operand B
+    KTS*h                             ~2WP+1
+    x_p[p] + rs(KTS*h,FTS), x_p[v]+dv WP+1      then sat to WP
+    nearest rounding (+2^(s-1)) can add one bit on full-scale products.
+
+Angle wrap: |theta| <= 2^(WP-1-FP) rad, so each while loop runs at most
+ceil((2^(WP-1) - PI) / TWO_PI) times (3 at WP=32, FP=27). TWO_PI is the rounded 2*pi
+(2*PI + 1 LSB at FP=27), so the reduced angle is the unique representative in [-PI, PI].
 """
 import math
 from dataclasses import dataclass
@@ -50,6 +71,8 @@ def make_nl_consts(f: Formats, p: dict) -> NLConsts:
     """Quantize the nonlinear-plant constants (WP-bit words, largest fraction that fits)."""
     WP, FP = f.WP, f.FP
     FC = WP - 2
+    if FC < FP:
+        raise ValueError(f"FC={FC} < FP={FP}")
 
     def q(x, frac):
         v = math.floor(x * 2.0 ** frac + 0.5)
@@ -67,8 +90,6 @@ def make_nl_consts(f: Formats, p: dict) -> NLConsts:
         PI=q(math.pi, FP), HALF_PI=q(math.pi / 2, FP), TWO_PI=q(2 * math.pi, FP),
         ATAN=[q(math.atan(2.0 ** -i), FC) for i in range(NC)], CINV=q(cinv, FC),
         FTM=FTM, FTLI=FTLI, FTS=FTS, FC=FC, NC=NC)
-    if FC < FP:
-        raise ValueError(f"FC={FC} < FP={FP}")
     for name, s in (("FTM+FU-FP", FTM + f.FU - FP), ("FTLI+FU-FP", FTLI + f.FU - FP),
                     ("FTS", FTS), ("FC", FC)):
         if s < 0:
