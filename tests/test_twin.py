@@ -87,6 +87,19 @@ def test_formats_reject_bad_widths():
         formats.choose(18, WP=18)
 
 
+@pytest.mark.parametrize("W,WP", [(18, 19), (8, 9), (24, 25), (18, 33), (12, 34), (24, 40)])
+def test_formats_reject_wp_out_of_range(W, WP):
+    """WP must satisfy W + 2 <= WP <= 32 (32 = bus width, docs/register_map.md)."""
+    with pytest.raises(ValueError, match="WP"):
+        formats.choose(W, WP=WP)
+
+
+@pytest.mark.parametrize("W,WP", [(8, 10), (18, 20), (24, 26), (24, 32)])
+def test_formats_accept_wp_boundaries(W, WP):
+    f = formats.choose(W, WP=WP)
+    assert f.W == W and f.WP == WP
+
+
 # --- twin arithmetic, hand-checked --------------------------------------------
 
 def _tiny():
@@ -273,7 +286,9 @@ def test_generator_other_width(tmp_path):
 
 def test_twin_coerces_numpy_ints():
     """numpy int64 inputs give the same result as Python ints (no int64 wrap)."""
-    f = formats.choose(24, WP=34)
+    # Twin-only format, wider than the hardware allows (choose() caps WP at the 32-bit bus);
+    # these are the fractions choose(24, WP=34) used to give. Ad_ij * x_p_j ~ 2^65 here.
+    f = formats.Formats(W=24, FS=19, FK=23, FU=22, WP=34, FP=29, FA=32, FB=32, mode="nearest")
     c = twin.make_consts(f, AD, BD, K, P)
     big = (1 << (f.WP - 1)) - 1            # Ad_ij * x_p_j ~ 2^65 overflows int64
     x_p = [big] * 6
