@@ -122,3 +122,39 @@ def test_cli_progress(tmp_path):
     assert lines[-1] == f"DONE {d.resolve() / 'result.json'}"
     res = json.loads((d / "result.json").read_text())
     assert R.compare(e.segment, res).ok
+
+
+def test_compare_catches_job_drift():
+    """A job that is not the recorded flight fails even if RTL and twin agree on it."""
+    seg = R.last_window(_flight().segment, 0.1)
+    bad = R.slice_segment(seg, 0, seg.n_ticks)
+    bad.events = {k: dict(v) for k, v in bad.events.items()}
+    bad.events[5] = {"dist": [100, -100]}
+    r = replay_segment(bad)
+    res = {"x": r["x_p"][1:] + [r["x_p_end"]], "u": r["u"], "status": r["flags"]}
+    v = R.compare(bad, res)
+    assert not v.ok and v.field == "job"
+
+
+@needs_iverilog
+def test_failed_run_never_returns_stale_result(tmp_path, monkeypatch):
+    e = Engine()
+    e.step(20)
+    d = R.write_job(e.segment, tmp_path / "job")
+    good = R.run_job(d)
+    assert R.compare(e.segment, good).ok
+    job = json.loads((d / "job.json").read_text())
+    job["x_ref0"] = None                                   # the testbench raises TypeError
+    (d / "job.json").write_text(json.dumps(job))
+    with pytest.raises(RuntimeError):
+        R.run_job(d)
+    assert not (d / "result.json").exists()
+
+
+def test_missing_iverilog_is_a_clear_error(tmp_path, monkeypatch):
+    e = Engine()
+    e.step(5)
+    d = R.write_job(e.segment, tmp_path / "job")
+    monkeypatch.setattr(R.shutil, "which", lambda name: None)
+    with pytest.raises(RuntimeError, match="iverilog"):
+        R.run_job(d, sim="icarus")
