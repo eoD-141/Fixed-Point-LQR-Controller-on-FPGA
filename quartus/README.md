@@ -28,3 +28,6 @@ Record in the results doc that the fallback was needed. Results stay bit-exact f
 
 ## Consistency check (no Quartus needed)
 `python3 -m pytest tests/test_quartus_project.py` checks pin and I/O-standard coverage against the top-level ports, that listed files exist, and that `iverilog -g2005 -s de10lite_top` elaborates the file list.
+
+## Configuration sweep
+`python scripts/quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1` compiles a copy of this project for each configuration (own parameter header and `set_parameter` overrides) in `build/quartus_sweep/` and appends the fit/timing numbers to `docs/results/quartus_sweep.csv`. `--dry-run` prints the commands only. See `docs/results/quartus_sweep.md`.
