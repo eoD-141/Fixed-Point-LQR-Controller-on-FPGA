@@ -61,10 +61,21 @@ DIV=50 000 → Ts = 1 ms at 50 MHz) or once per CTRL.STEP write. Per tick:
 `x_c = plant_to_ctrl(X)`, `(U, flags) = controller(x_c, active K/XREF/UFF/UMIN/UMAX)`,
 `X = plant(X, U, DIST)`, exactly as `model.twin.run_loop`. A tick takes TICK_LATENCY + 1 cycles
 from the STEP write to the `tick_done` pulse, with
-`TICK_LATENCY = (12/N_MAC + MUL_LAT + 2) + (48 + MUL_LAT + 1) + 3` (60 for N_MAC=2,
-MUL_LAT=0). Ticks are at least TICK_LATENCY + 1 cycles apart, so in RUN mode DIV must be
+`TICK_LATENCY = LAT_C + LAT_P + 3` with
+`LAT_C = 12/N_MAC + MUL_LAT + 2 + (N_MAC >= 6 ? 1 : 0)` (the +1 is the TREE_LAT adder-tree
+register stage for N_MAC >= 6) and, for PLANT=0, `LAT_P = 48 + MUL_LAT + 1` (60 for N_MAC=2,
+MUL_LAT=0). For PLANT=1, LAT_P is the worst-case plant latency given below. Ticks are at least TICK_LATENCY + 1 cycles apart, so in RUN mode DIV must be
 ≥ TICK_LATENCY + 1 (61 by default); a tick pulse that arrives while a tick is running is
 dropped and sets STATUS.OVERRUN. A STEP written during a tick waits for it to finish.
+
+**Plant selection (build-time).** The plant is chosen by the `PLANT` parameter of `lqr_system`
+(and `de10lite_top`), not by a register; the ID register is unchanged. `PLANT=0` (default) is
+the linear plant above. `PLANT=1` closes the loop around `plant_nonlinear` (absolute thrusts
+F = U + DIST, bit-exact with `twin_nl.nl_plant_step`). Then the plant time depends on the
+angle (wrap steps), so TICK_LATENCY uses the worst case
+`LAT_P = NRED + NC + 9 + 7*MUL_LAT` (NRED = 3, NC = 24: 36 at MUL_LAT=0) and a tick may
+finish earlier: wait for `tick_done` / STATUS, do not count cycles. DIV >= TICK_LATENCY + 1 still
+guarantees no overrun.
 
 **CTRL.** RUN is a level (reads back). STEP and LOAD_X0 read back 1 while pending and clear
 when consumed (STEP by the next tick, LOAD_X0 when the plant loads X0 — between ticks).

@@ -24,7 +24,10 @@ Open a Quartus Prime command shell (Quartus Prime Lite with MAX 10 device suppor
 
 and rebuild. With `MUL_LAT=2` every `fxp_mul` registers its inputs and its product (`rtl/fxp_mul.v`), so the multiply sits between two registers; the MAX 10 embedded multiplier has its own input and output registers that such registers can be placed in (MAX 10 Embedded Multipliers User Guide: [Input Register](https://www.intel.com/content/www/us/en/docs/programmable/683467/current/input-register.html), [Output Register](https://www.intel.com/content/www/us/en/docs/programmable/683467/current/output-register.html)). Whether the Fitter actually used them shows in its resource/DSP report. `MUL_LAT=1` only adds an output register, leaving the multiplier's input path unregistered.
 
-Record in the results doc that the fallback was needed. Results stay bit-exact for any `MUL_LAT`; one tick takes 2·MUL_LAT more cycles (TICK_LATENCY formula in `rtl/lqr_system.v` and `docs/register_map.md`).
+Record in the results doc that the fallback was needed. Results stay bit-exact for any `MUL_LAT`; one tick takes more cycles: 2·MUL_LAT more for PLANT=0 (MUL_LAT in the controller plus MUL_LAT in plant_linear) and 8·MUL_LAT more for PLANT=1 (MUL_LAT in the controller plus 7·MUL_LAT in plant_nonlinear; its tick length is also data dependent, see `docs/register_map.md`). TICK_LATENCY formula in `rtl/lqr_system.v` and `docs/register_map.md`).
 
 ## Consistency check (no Quartus needed)
 `python3 -m pytest tests/test_quartus_project.py` checks pin and I/O-standard coverage against the top-level ports, that listed files exist, and that `iverilog -g2005 -s de10lite_top` elaborates the file list.
+
+## Configuration sweep
+`python scripts/quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1` compiles a copy of this project for each configuration (own parameter header and `set_parameter` overrides) in `build/quartus_sweep/` and appends the fit/timing numbers to `docs/results/quartus_sweep.csv`. `--dry-run` prints the commands only. See `docs/results/quartus_sweep.md`. Measured result: build the nonlinear plant (`PLANT 1`) with `MUL_LAT 2`; at `MUL_LAT 0` its state-update path misses 50 MHz by 10 to 13 ns.

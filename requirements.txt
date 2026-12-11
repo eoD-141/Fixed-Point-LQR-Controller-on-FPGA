@@ -3,3 +3,4 @@ scipy
 control
 pytest
 cocotb>=2.0
+pytest-xdist
