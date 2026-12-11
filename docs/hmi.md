@@ -67,7 +67,45 @@ A segment is a stretch of flight with constant formats: its formats, its constan
 starting plant state and every setpoint change, retune and kick, tick by tick. A change of
 word length or rounding, or a retune that needs new formats, starts a new segment from the
 current physical state, so the flight continues. Each segment can be replayed exactly
-(`hmi.engine.replay_segment`), and the RTL mode (Plan 3) replays it through the Verilog.
+(`hmi.engine.replay_segment`), and *Run in RTL* replays it through the Verilog.
+
+## Run in RTL (hardware check)
+
+The live view is the Python twin. *Run in RTL* (panel "Hardware check") shows that the twin is
+telling the truth about the Verilog:
+
+1. The live run pauses, and the last 1–30 s of the current segment (default 5 s) are cut into
+   a job: formats, constants, the plant state, reference and gains at the first tick, and
+   every setpoint change, retune and kick in the window (`hmi/rtl_replay.py`).
+2. A generated `lqr_params.vh` with that segment's formats is written next to the job, and
+   `lqr_system` (the real RTL, linear plant) is built with Icarus and run by cocotb
+   (`hmi/rtl_tb.py`) in a separate process, so the window stays responsive. The testbench
+   drives the register bus as a host would: XREF/K shadow writes plus COMMIT at the tick
+   boundary, DIST for one tick, CTRL.STEP per tick (docs/register_map.md).
+3. Each tick's plant state, thrusts and STATUS flags from the RTL are compared with the twin.
+   The RTL traces are overlaid on the plots as magenta dots.
+
+The verdict reads `bit-exact: N of N ticks match (W, rounding, N_MAC, MUL_LAT)` in green, or
+`MISMATCH at t = … (tick k): field …` in red with the first differing value. A mismatch would
+mean the twin and the RTL disagree, which the test suite is there to prevent; it is shown, never
+hidden. A run that fails (no `iverilog`, a build error) shows the end of the error output.
+
+*N_MAC* (multiply-accumulate units: 1, 2, 3 or 6) and *Multiplier latency* (0–2 pipeline
+registers) change the hardware's area and latency, not its arithmetic, so every choice must
+give the same, bit-exact result. Icarus runs about 450 ticks per second in a test container,
+so 5 s of flight takes roughly 11 s plus a couple of seconds of build. Jobs are written to
+`build/hmi_rtl/` (git-ignored; safe to delete). *Cancel* stops a run; resetting the flight
+while a run is going discards its result.
+
+The same replay works without the GUI:
+
+```python
+from hmi.engine import Engine
+from hmi import rtl_replay as R
+e = Engine(); e.set_setpoint(1.0, 0.5); e.step(2000)
+win = R.last_window(e.segment, 1.0)
+print(R.compare(win, R.run_job(R.write_job(win, "build/hmi_rtl/manual"))))
+```
 
 ## What the error plot measures
 

@@ -198,3 +198,68 @@ def test_screenshot(win, tmp_path):
     img = win.grab()
     assert img.save(str(tmp_path / "hmi.png"))
     assert img.width() >= 1200 and img.height() >= 700
+
+
+needs_iverilog = pytest.mark.skipif(__import__("shutil").which("iverilog") is None,
+                                    reason="Icarus Verilog not installed")
+
+
+def test_rtl_panel_signals(app):
+    from hmi.rtl_panel import RtlPanel
+    p = RtlPanel()
+    got = []
+    p.run_requested.connect(lambda *a: got.append(("run",) + a))
+    p.cancel_requested.connect(lambda: got.append(("cancel",)))
+    p.button.click()
+    assert got == [("run", 5.0, 2, 0)]
+    p.set_running(True)
+    assert p.button.text() == "Cancel" and not p.n_mac.isEnabled()
+    p.button.click()
+    assert got[-1] == ("cancel",)
+    p.set_running(False)
+    assert p.button.text() == "Run in RTL"
+
+
+def _wait_rtl(win, app, ms=180000):
+    p = win.rtl_process
+    assert p is not None
+    p.waitForFinished(ms)
+    for _ in range(20):
+        app.processEvents()
+        if win.rtl_process is None:
+            break
+        QTest.qWait(50)
+    assert win.rtl_process is None
+
+
+@needs_iverilog
+def test_run_rtl_end_to_end(win, app):
+    win.view.target_clicked.emit(0.5, 0.3)
+    for _ in range(4):
+        win.advance(0.1)
+    assert win.engine.tick == 400
+    win.run_rtl(0.3, 2, 0)
+    assert not win.running
+    _wait_rtl(win, app)
+    text = win.rtl_panel.verdict.text()
+    assert text.startswith("bit-exact: 300 of 300"), text
+    ov = win.plots._overlay
+    assert len(ov["t"]) == 300 and ov["t"][-1] == pytest.approx(400 * 0.001)
+    assert win.rtl_panel.progress.value() == 300
+
+
+@needs_iverilog
+def test_reset_during_job_discards_overlay(win, app):
+    win.advance(0.1)
+    win.run_rtl(1.0, 2, 0)
+    win.reset()
+    _wait_rtl(win, app)
+    assert win.plots._overlay is None
+    assert "discarded" in win.rtl_panel.verdict.text()
+
+
+def test_run_rtl_empty_segment(win):
+    win.reset()
+    win.run_rtl(5.0, 2, 0)
+    assert win.rtl_process is None
+    assert "nothing to replay" in win.rtl_panel.verdict.text()

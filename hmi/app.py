@@ -2,10 +2,14 @@
 
     python -m hmi
 """
+import itertools
+import json
+import os
 import sys
+from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, QProcess, Qt, QTimer
 from PySide6.QtGui import QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFileDialog, QLabel, QMainWindow, QPushButton,
                                QScrollArea, QSplitter)
@@ -14,6 +18,8 @@ from hmi.controls import ControlPanel
 from hmi.drone_view import TRAIL_S, DroneView
 from hmi.engine import ARENA, STATE_NAMES, TS, Engine
 from hmi.plots import LivePlots
+from hmi.rtl_panel import RtlPanel
+from hmi.rtl_replay import BUILD_ROOT, ROOT, compare, last_window, to_physical, write_job
 
 FRAME_MS = 33                 # ~30 frames per second
 MAX_DT_S = 0.1                # a late frame catches up at most this much wall time
@@ -35,6 +41,11 @@ class MainWindow(QMainWindow):
         self.view = DroneView(ARENA)
         self.plots = LivePlots(self.F_max)
         self.controls = ControlPanel()
+        self.rtl_panel = RtlPanel()
+        self.controls.add_section(self.rtl_panel)
+        self.rtl_process = None
+        self._rtl = None
+        self._job_ids = itertools.count(1)
         scroll = QScrollArea()
         scroll.setWidget(self.controls)
         scroll.setWidgetResizable(True)
@@ -72,6 +83,8 @@ class MainWindow(QMainWindow):
         c.mode_changed.connect(self.set_mode)
         c.clear_flags_clicked.connect(self._clear_flags)
         c.export_clicked.connect(self.export)
+        self.rtl_panel.run_requested.connect(self.run_rtl)
+        self.rtl_panel.cancel_requested.connect(self.cancel_rtl)
         c.run_btn.setChecked(True)
         self._shortcuts()
         c.show_formats(self.engine.fmt, self.engine.consts.K)
@@ -178,6 +191,95 @@ class MainWindow(QMainWindow):
         if path:
             self.engine.export_csv(path)
             self.controls.show_message(f"exported {path}")
+
+    # ------------------------------------------------------------------- RTL
+    def run_rtl(self, seconds: float, n_mac: int, mul_lat: int):
+        """Pause and replay the last `seconds` of the current segment through the Verilog in
+        a separate process; the result is compared with the twin and overlaid on the plots."""
+        if self.rtl_process is not None:
+            return
+        seg = self.engine.segment
+        if seg.n_ticks == 0:
+            self.rtl_panel.show_verdict(False, "nothing to replay yet: run the simulation first")
+            return
+        self.controls.run_btn.setChecked(False)
+        win = last_window(seg, seconds)
+        job_dir = BUILD_ROOT / f"job_{os.getpid()}_{next(self._job_ids)}"
+        write_job(win, job_dir, n_mac, mul_lat)
+        self._rtl = {"win": win, "seg": seg, "job_dir": job_dir, "n_mac": n_mac,
+                     "mul_lat": mul_lat, "out": "", "err": "", "done": None,
+                     "cancelled": False}
+        p = QProcess(self)
+        p.setProgram(sys.executable)
+        p.setArguments(["-m", "hmi.rtl_replay", str(job_dir)])
+        p.setWorkingDirectory(str(ROOT))
+        p.readyReadStandardOutput.connect(self._rtl_stdout)
+        p.readyReadStandardError.connect(self._rtl_stderr)
+        p.finished.connect(self._rtl_finished)
+        p.errorOccurred.connect(self._rtl_error)
+        self.rtl_process = p
+        self.rtl_panel.set_running(True)
+        self.rtl_panel.set_progress(0, win.n_ticks)
+        p.start()
+
+    def cancel_rtl(self):
+        if self.rtl_process is not None:
+            self._rtl["cancelled"] = True
+            self.rtl_process.kill()
+
+    def _rtl_error(self, err):
+        if err == QProcess.FailedToStart and self.rtl_process is not None:
+            self.rtl_process = None
+            self.rtl_panel.set_running(False)
+            self.rtl_panel.show_verdict(False, f"could not start {sys.executable}")
+
+    def _rtl_stdout(self):
+        r = self._rtl
+        r["out"] += bytes(self.rtl_process.readAllStandardOutput()).decode(errors="replace")
+        *lines, r["out"] = r["out"].split("\n")
+        for line in lines:
+            parts = line.strip().split()
+            if len(parts) == 3 and parts[0] == "PROGRESS":
+                self.rtl_panel.set_progress(int(parts[1]), int(parts[2]))
+            elif len(parts) == 2 and parts[0] == "DONE":
+                r["done"] = Path(parts[1])
+
+    def _rtl_stderr(self):
+        r = self._rtl
+        r["err"] = (r["err"] + bytes(self.rtl_process.readAllStandardError()).decode(
+            errors="replace"))[-4000:]
+
+    def _rtl_finished(self, code, _status):
+        self._rtl_stdout()
+        self._rtl_stderr()
+        r, p = self._rtl, self.rtl_process
+        self.rtl_process = None
+        p.deleteLater()
+        self.rtl_panel.set_running(False)
+        win, f = r["win"], r["win"].fmt
+        if r["cancelled"]:
+            self.rtl_panel.show_verdict(False, "cancelled")
+            return
+        if code != 0 or r["done"] is None:
+            tail = [l for l in r["err"].strip().splitlines() if l.strip()][-3:]
+            self.rtl_panel.show_verdict(False, "RTL run failed: " + (" / ".join(tail) or
+                                                                     f"exit code {code}"))
+            return
+        if not any(s is r["seg"] for s in self.engine.segments):
+            self.rtl_panel.show_verdict(False, "result discarded: the flight was reset while "
+                                               "the RTL ran")
+            return
+        result = json.loads(r["done"].read_text())
+        v = compare(win, result)
+        self.plots.set_overlay(to_physical(win, result))
+        cfg = f"W={f.W} {f.mode}, N_MAC={r['n_mac']}, MUL_LAT={r['mul_lat']}"
+        if v.ok:
+            self.rtl_panel.show_verdict(True, f"bit-exact: {v.n} of {v.n} ticks match ({cfg})")
+        else:
+            t = (win.start_tick + (v.first_tick or 0)) * TS
+            self.rtl_panel.show_verdict(False, f"MISMATCH at t = {t:.3f} s (tick "
+                                               f"{v.first_tick}): field {v.field}. {v.detail}")
+        self.redraw()
 
     # ------------------------------------------------------------------ loop
     def _on_timer(self):
