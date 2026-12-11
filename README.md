@@ -1,1 +1,56 @@
-# Fixed-Point-LQR-Controller-on-FPGA
+# Fixed-Point LQR Controller on FPGA
+
+[![CI](https://github.com/eoD-141/Fixed-Point-LQR-Controller-on-FPGA/actions/workflows/ci.yml/badge.svg)](https://github.com/eoD-141/Fixed-Point-LQR-Controller-on-FPGA/actions/workflows/ci.yml)
+
+A fixed-point LQR controller for a planar quadrotor, written in Verilog-2001 for the Terasic DE10-Lite (MAX 10, `10M50DAF484C7G`, 50 MHz). The controller and a discrete-time plant model run together on the chip, closing the loop on-chip. A Python model is a bit-exact twin of the RTL, so the hardware can be checked against it sample by sample. This is a portfolio project.
+
+## Status
+
+Plan 1 of 4 (core and closed loop): the parameterised LQR core, the on-chip linear plant, the closed-loop system, a UART register bridge and a DE10-Lite top level, with Python model, pytest tests and cocotb RTL tests. The Quartus project is written but has not been compiled yet, so there are no synthesis or timing results. The HMI, the nonlinear plant and the fixed-point word-length study come in later plans.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `model/` | Python model: physical parameters (`params.py`), fixed-point formats, bit-exact twin, parameter generator (`gen_params.py`) |
+| `rtl/` | Verilog-2001 sources; `rtl/gen/lqr_params.vh` is generated (W=18) |
+| `tests/` | pytest tests of the model and project files |
+| `sim/` | cocotb RTL tests with pytest runners; `sim/vectors/` holds generated vectors |
+| `quartus/` | Quartus project for the DE10-Lite (see `quartus/README.md`) |
+| `docs/` | Register map, results template, design spec and plan |
+| `matlab/` | MATLAB reference scripts |
+
+Documents: [design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md), [implementation plan](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md), [register map](docs/register_map.md).
+
+## Setup (WSL, Ubuntu)
+
+    sudo apt install iverilog python3-venv
+    python3 -m venv .venv
+    . .venv/bin/activate
+    pip install -r requirements.txt
+
+Python, cocotb and Icarus run in WSL; Quartus runs on Windows.
+
+## Run the tests
+
+    python -m pytest tests sim -v
+
+The simulator is chosen by the `SIM` environment variable (default `icarus`). CI runs the same command on GitHub Actions (Ubuntu 24.04, Python 3.11), after checking that the committed generated files are current.
+
+## Regenerate parameters
+
+    python -m model.gen_params --W 18
+
+writes `rtl/gen/lqr_params.vh` and `sim/vectors/default.json`. Options: `--WP` (plant word length, default 32), `--mode nearest|trunc`, `--out-vh`, `--out-json`. W is supported from 8 to 24. For another word length, write to a scratch path so the committed W=18 files stay unchanged:
+
+    python -m model.gen_params --W 14 --out-vh /tmp/lqr_params.vh --out-json /tmp/default.json
+
+The committed files must be the W=18 output; CI checks this with `python scripts/check_generated.py` (exact match for the header and all integer constants, a 1e-9 relative tolerance for the reference float matrices, which differ in the last digits between numpy/scipy versions).
+
+## Build in Quartus
+
+See [quartus/README.md](quartus/README.md). The compile has not been run yet; once it has, the results go in [docs/results/quartus_default.md](docs/results/quartus_default.md).
+
+## Physical parameters
+
+The quadrotor parameters come from the source cited in `SOURCE` in `model/params.py`, with per-value provenance notes there. No physical constant is used without a cited source.

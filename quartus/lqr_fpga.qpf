@@ -1,0 +1,2 @@
+# Quartus Prime project file for the DE10-Lite LQR controller
+PROJECT_REVISION = "lqr_fpga"
