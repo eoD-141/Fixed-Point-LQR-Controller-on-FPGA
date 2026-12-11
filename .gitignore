@@ -1,2 +1,8 @@
 __pycache__/
 .pytest_cache/
+sim/sim_build*/
+sim_build*/
+results.xml
+*.vcd
+*.fst
+*.result.xml
