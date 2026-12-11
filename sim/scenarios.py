@@ -142,13 +142,13 @@ def build_setup():
     return p, f, c
 
 
-async def run_scenario(dut, name, f=None):
+async def run_scenario(dut, name, f=None, scenarios=None):
     """Run scenario `name` with STEP ticks (f defaults to the build's formats); returns per-tick trace dict(x, u, status,
     tick_count) where x[k] is the plant state after tick k, u[k] and status[k] that tick's
     thrusts and flags (STATUS is cleared after every tick)."""
     if f is None:
         f = build_setup()[1]
-    x0, xr, n, dist = to_ints(SCENARIOS[name], f)
+    x0, xr, n, dist = to_ints((scenarios or SCENARIOS)[name], f)
     await setup_scenario(dut, x0, xr)
     tr = {"x": [], "u": [], "status": []}
     for k in range(n):
@@ -160,4 +160,3 @@ async def run_scenario(dut, name, f=None):
         tr["status"].append(st)
     tr["tick_count"] = await bus_read(dut, TICK_COUNT)
     return tr
-

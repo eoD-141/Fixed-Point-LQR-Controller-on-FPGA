@@ -66,6 +66,15 @@ MUL_LAT=0). Ticks are at least TICK_LATENCY + 1 cycles apart, so in RUN mode DIV
 ≥ TICK_LATENCY + 1 (61 by default); a tick pulse that arrives while a tick is running is
 dropped and sets STATUS.OVERRUN. A STEP written during a tick waits for it to finish.
 
+**Plant selection (build-time).** The plant is chosen by the `PLANT` parameter of `lqr_system`
+(and `de10lite_top`), not by a register; the ID register is unchanged. `PLANT=0` (default) is
+the linear plant above. `PLANT=1` closes the loop around `plant_nonlinear` (absolute thrusts
+F = U + DIST, bit-exact with `twin_nl.nl_plant_step`). Then the plant time depends on the
+angle (wrap steps), so TICK_LATENCY uses the worst case
+`LAT_P = NRED + NC + 9 + 7*MUL_LAT` (NRED = 3, NC = 24: 36 at MUL_LAT=0) and a tick may
+finish earlier: wait for `tick_done` / STATUS, do not count cycles. DIV >= TICK_LATENCY + 1 still
+guarantees no overrun.
+
 **CTRL.** RUN is a level (reads back). STEP and LOAD_X0 read back 1 while pending and clear
 when consumed (STEP by the next tick, LOAD_X0 when the plant loads X0 — between ticks).
 SOFT_RESET reads 0; writing it resets the sequencer, controller and plant (X = 0, U = 0),

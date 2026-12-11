@@ -224,13 +224,21 @@ async def load_initial_state(dut):
     await _check_step(dut, p, f, c, n, [0] * 6, c.u_hover, [0, 0], "hover")
     # load is ignored while busy: the step finishes on the pre-load state
     x0 = _rand_state(rng, f)
+    x0[2] = 5 * n.PI                       # two wrap steps: known phase boundaries
+    n_w = n_wraps(x0[2], n)
+    assert n_w == 2
     await _load(dut, f, x0)
     u, d = _rand_inputs(rng, f, c)
     exp, _ = twin_nl.nl_plant_step(x0, u, d, c, n, f)
     other = _rand_state(rng, f)
+    # poke(k) runs after falling edge k (start edge = 0): wrap steps are edges 1..n_w, the
+    # CORDIC runs to edge n_w+1+NC, the multiplies from n_w+2+NC to the done edge.
+    done_k = expected_cycles(x0[2], n, p["MUL_LAT"])
+    pokes = (1, n_w + 1 + n.NC // 2, n_w + 2 + n.NC + 1)
+    assert pokes[0] <= n_w and pokes[1] < n_w + 1 + n.NC and n_w + 2 + n.NC <= pokes[2] < done_k
 
     async def poke(k):
-        if k in (2, n.NC + 2):             # during the reduction and the multiply phase
+        if k in pokes:                     # during the wrap, the CORDIC and the multiply phase
             dut.x_init_flat.value = _flat(other, f.WP)
             dut.load.value = 1
         else:

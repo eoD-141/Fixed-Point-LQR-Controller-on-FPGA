@@ -48,6 +48,10 @@ module cordic_sincos #(
     initial begin
         if (NC < 1 || NC >= (1 << CW))
             $display("cordic_sincos: ERROR NC=%0d out of range 1..%0d", NC, (1 << CW) - 1);
+        // header defaults are only valid together: ATAN/CINV are `LQR_NL_FC = WP-2 fractions
+        if (WC == `LQR_WP && `LQR_NL_FC != WC - 2)
+            $display("cordic_sincos: ERROR FC=%0d must be WC-2=%0d for the header constants",
+                     `LQR_NL_FC, WC - 2);
     end
     // synthesis translate_on
 

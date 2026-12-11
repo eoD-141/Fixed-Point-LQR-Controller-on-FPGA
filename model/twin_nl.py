@@ -19,7 +19,8 @@ into the returned flag)::
         x'[p] = sat(x_p[p] + rs(KTS*h, FTS));  x'[v] = sat(x_p[v] + dv)
 
 Intermediate widths (signed bits; measured at W=18, WP=32 and held by rtl/plant_nonlinear.v
-without wrap, which is bit-exact with this code at W in {8, 18, 24}, WP in {24, 32})::
+without wrap, which is bit-exact with this code at the tested (W, WP) pairs (8, 32), (18, 32),
+(24, 32) and (18, 24))::
 
     value                             bits      RTL
     S, D                              W+2       exact

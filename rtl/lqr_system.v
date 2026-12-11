@@ -1,8 +1,9 @@
 // Closed-loop LQR system: register file + tick generator + sequencer around lqr_core and
-// plant_linear. Once per tick:
+// a plant selected at build time (PLANT = 0: plant_linear, 1: plant_nonlinear). Once per tick:
 //     x_c = plant_to_ctrl(x_p);  (u, flags) = lqr_core(x_c, active regs);
-//     x_p = plant_linear(x_p, u, d)   with the plant's hover thrust tied to `LQR_UHOVER (R1)
-// bit-exact with model.twin.run_loop. Register map: docs/register_map.md, rtl/regfile.v.
+//     x_p = plant(x_p, u, d)   (plant_linear: hover thrust tied to `LQR_UHOVER (R1);
+//                               plant_nonlinear: absolute thrusts F = u + d)
+// bit-exact with model.twin.run_loop (PLANT=1: plant_step_fn=twin_nl.nl_plant_step). Register map: docs/register_map.md, rtl/regfile.v.
 //
 // plant_to_ctrl: x_c_i = sat_W(round_shift(x_p_i, FP-FS)) (fxp_round_sat). Its saturation is
 // not flagged (the twin has no flag for it); see docs/register_map.md.
@@ -18,7 +19,12 @@
 //   edge A+2+LAT_C+LAT_P   plant done (new x_p, sat valid in the following cycle)
 //   edge A+3+LAT_C+LAT_P   tick_end: STATUS |= {sat, flags}, TICK_COUNT++, tick_done pulse
 // TICK_LATENCY = LAT_C + LAT_P + 3 (edge A -> edge that raises tick_done), with
-// LAT_C = 12/N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0) and LAT_P = 48 + MUL_LAT + 1 (60 for the default build).
+// LAT_C = 12/N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0) and, for PLANT=0, LAT_P = 48 + MUL_LAT + 1
+// (60 for the default build). For PLANT=1, LAT_P is plant_nonlinear's worst-case LATENCY =
+// NRED + NC + 9 + 7*MUL_LAT (NRED = angle-wrap steps for the worst theta, 3 at WP=32, FP=27),
+// so TICK_LATENCY is then a worst case: a tick may finish earlier (n_w + NC + 9 + 7*MUL_LAT
+// for the actual wrap count n_w). Wait on tick_done (or use DIV >= TICK_LATENCY + 1), do not
+// count cycles.
 // The sequencer is idle again after that edge, so the next tick can be accepted one edge
 // later: ticks are at least TICK_LATENCY + 1 cycles apart. With RUN, DIV must be at least
 // TICK_LATENCY + 1; a tick_gen pulse that arrives while a tick is running is dropped and sets
@@ -42,7 +48,8 @@ module lqr_system #(
     parameter PROUND  = `LQR_PROUND,    // plant rounding
     parameter N_MAC   = 2,
     parameter MUL_LAT = 0,
-    parameter DIV     = 50000
+    parameter DIV     = 50000,
+    parameter PLANT   = 0               // 0: plant_linear, 1: plant_nonlinear (build-time)
 ) (
     input         clk,
     input         rst,
@@ -56,7 +63,12 @@ module lqr_system #(
     output [6*WP-1:0] x_flat_o      // plant state, read-only tap (board display)
 );
     localparam LAT_C        = 12 / N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0);   // lqr_core LATENCY
-    localparam LAT_P        = 48 + MUL_LAT + 1;             // plant_linear LATENCY
+    // plant_nonlinear worst-case wrap steps: ceil((2^(WP-1) - PI) / TWO_PI), 64-bit arithmetic
+    localparam [63:0] NL_PI     = `LQR_NL_PI;
+    localparam [63:0] NL_TWO_PI = `LQR_NL_TWO_PI;
+    localparam [63:0] NL_NRED   = ((64'd1 << (WP - 1)) - NL_PI + NL_TWO_PI - 64'd1) / NL_TWO_PI;
+    localparam LAT_P        = (PLANT == 0) ? 48 + MUL_LAT + 1                       // plant_linear LATENCY
+                                           : NL_NRED + `LQR_NL_NC + 9 + 7 * MUL_LAT; // plant_nonlinear (worst case)
     localparam TICK_LATENCY = LAT_C + LAT_P + 3;            // see header
     localparam [2*W-1:0] UHOVER = `LQR_UHOVER;
 
@@ -65,6 +77,8 @@ module lqr_system #(
         if (DIV < TICK_LATENCY + 1)
             $display("lqr_system: WARNING DIV=%0d < TICK_LATENCY+1=%0d: RUN mode will overrun",
                      DIV, TICK_LATENCY + 1);
+        if (PLANT != 0 && PLANT != 1)
+            $display("lqr_system: ERROR PLANT=%0d must be 0 or 1", PLANT);
         if (FP < FS)
             $display("lqr_system: ERROR FP=%0d < FS=%0d", FP, FS);
     end
@@ -146,9 +160,19 @@ module lqr_system #(
         .umin(umin), .umax(umax),
         .busy(c_busy), .done(c_done), .u_flat(u_flat), .flags(c_flags));
 
-    plant_linear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(PROUND),
-                   .MUL_LAT(MUL_LAT)) u_plant (
-        .clk(clk), .rst(sys_rst), .start(plant_start), .load(load_ack),
-        .x_init_flat(x0_flat), .u_flat(u_flat), .uhover_flat(UHOVER), .d_flat(d_flat),
-        .busy(p_busy), .done(p_done), .x_flat(xp_flat), .sat(p_sat));
+    generate
+        if (PLANT == 0) begin : g_plant
+            plant_linear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(PROUND),
+                           .MUL_LAT(MUL_LAT)) u_plant (
+                .clk(clk), .rst(sys_rst), .start(plant_start), .load(load_ack),
+                .x_init_flat(x0_flat), .u_flat(u_flat), .uhover_flat(UHOVER), .d_flat(d_flat),
+                .busy(p_busy), .done(p_done), .x_flat(xp_flat), .sat(p_sat));
+        end else begin : g_plant
+            plant_nonlinear #(.W(W), .WP(WP), .FP(FP), .FA(FA), .FB(FB), .FU(FU), .ROUND(PROUND),
+                              .MUL_LAT(MUL_LAT)) u_plant (
+                .clk(clk), .rst(sys_rst), .start(plant_start), .load(load_ack),
+                .x_init_flat(x0_flat), .u_flat(u_flat), .uhover_flat(UHOVER), .d_flat(d_flat),
+                .busy(p_busy), .done(p_done), .x_flat(xp_flat), .sat(p_sat));
+        end
+    endgenerate
 endmodule
