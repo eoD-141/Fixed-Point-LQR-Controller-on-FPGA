@@ -1,0 +1,96 @@
+"""HMI widgets and main window, headless (Plan 2, Tasks 3-4)."""
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+pytest.importorskip("pyqtgraph")
+
+from PySide6.QtCore import QPoint, QPointF, Qt          # noqa: E402
+from PySide6.QtTest import QTest                         # noqa: E402
+from PySide6.QtWidgets import QApplication               # noqa: E402
+
+from hmi.engine import ARENA, TUNE_MAX, TUNE_MIN, Engine, Tuning   # noqa: E402
+from model import formats, params                        # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def test_drone_view_click_emits_target(app):
+    from hmi.drone_view import DroneView
+    v = DroneView(ARENA)
+    v.resize(600, 500)
+    v.show()
+    QTest.qWaitForWindowExposed(v)
+    app.processEvents()
+    got = []
+    v.target_clicked.connect(lambda a, b: got.append((a, b)))
+    sp = v.getPlotItem().vb.mapViewToScene(QPointF(0.5, 1.0))
+    wp = v.mapFromScene(sp)
+    QTest.mouseClick(v.viewport(), Qt.LeftButton, Qt.NoModifier, QPoint(wp.x(), wp.y()))
+    app.processEvents()
+    assert len(got) == 1
+    assert got[0][0] == pytest.approx(0.5, abs=0.02) and got[0][1] == pytest.approx(1.0, abs=0.02)
+    v.close()
+
+
+def test_drone_view_draws(app):
+    from hmi.drone_view import DroneView
+    v = DroneView(ARENA)
+    v.update_view([0.2, 0.3, 0.1, 0, 0, 0], [1, 1, 0, 0, 0, 0], [0.1, 0.2],
+                  params.PARAMS["F_max"], trail=([0, 0.2], [0, 0.3]),
+                  x_float=[0.2, 0.3, 0.1, 0, 0, 0])
+    xs, ys = v.body.getData()
+    assert xs[0] < 0.2 < xs[1] and ys[0] < 0.3 < ys[1]     # +theta: right end higher
+
+
+def test_plots_accept_history(app):
+    from hmi.plots import LivePlots
+    e = Engine()
+    e.set_setpoint(0.5, 0.5)
+    e.step(1500)
+    p = LivePlots(params.PARAMS["F_max"])
+    p.update_plots(e.history.arrays())
+    x = p.c["px"].xData
+    assert len(x) == 1500
+    e.step(12000)
+    p.update_plots(e.history.arrays())
+    t = p.c["px"].xData
+    assert t[-1] - t[0] == pytest.approx(10.0)
+    p.set_overlay(None)
+
+
+def test_slider_mapping_log(app):
+    from hmi.controls import SLIDER_STEPS, mult_to_slider, slider_to_mult
+    assert slider_to_mult(SLIDER_STEPS // 2) == pytest.approx(1.0, rel=1e-9)
+    assert slider_to_mult(0) == pytest.approx(TUNE_MIN, rel=1e-9)
+    assert slider_to_mult(SLIDER_STEPS) == pytest.approx(TUNE_MAX, rel=1e-9)
+    assert mult_to_slider(1.0) == SLIDER_STEPS // 2
+
+
+def test_control_panel_signals(app):
+    from hmi.controls import ControlPanel
+    c = ControlPanel()
+    got = {}
+    c.kick.connect(lambda a, b: got.setdefault("kick", (a, b)))
+    c.tuning_changed.connect(lambda t: got.setdefault("tune", t))
+    c.word_length_changed.connect(lambda w: got.setdefault("W", w))
+    c.kick_buttons["Push right"].click()
+    assert got["kick"] == pytest.approx((-0.1, 0.1))
+    c.sliders["r"].setValue(150)
+    assert got["tune"] == Tuning(r=pytest.approx(10.0))
+    c.W.setValue(12)
+    assert got["W"] == 12
+
+
+def test_format_readout(app):
+    from hmi.controls import ControlPanel
+    c = ControlPanel()
+    f = formats.choose(12)
+    c.show_formats(f, [[1, -5], [3, 2]])
+    assert "gain  Q12.11" in c.fmt_label.text()
+    assert c.W.value() == 12
