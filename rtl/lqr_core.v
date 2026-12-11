@@ -19,7 +19,7 @@
 // products p = m*L + j (j = 0..L-1, one per cycle), p = 6*r + i, into its own row-r
 // accumulator. Accumulators are 2W+3 bits, which holds any sum of six W x W products,
 // so the partial sums are exact and are added exactly before the single rounding.
-// MUL_LAT = register stages inside each fxp_mul.
+// MUL_LAT = latency of each fxp_mul in cycles (see fxp_mul.v for its register placement).
 //
 // Timing (cnt counts cycles after the edge that accepts start, "edge 0"):
 //   cnt = 0..L-1                 operands of product j = cnt enter the multipliers

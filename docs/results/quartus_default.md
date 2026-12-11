@@ -27,9 +27,9 @@ On the Windows machine, in a Quartus Prime command shell: `cd <repo>\quartus` th
 | Total memory bits | not yet run |
 
 ## Fallback
-Needed (setup slack < 0 with defaults)? not yet run. If yes: set `MUL_LAT 1` in `lqr_fpga.qsf`, rebuild, and record the table again below.
+Needed (setup slack < 0 with defaults)? not yet run. If yes: set `MUL_LAT 2` in `lqr_fpga.qsf` (see `quartus/README.md`), rebuild, and record the table again below.
 
-| Item (MUL_LAT=1) | Value |
+| Item (MUL_LAT=2) | Value |
 |---|---|
 | Worst setup slack | not yet run |
 | Fmax | not yet run |

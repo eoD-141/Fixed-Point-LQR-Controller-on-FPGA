@@ -346,9 +346,10 @@ def test_lqr_system_runner():
     _run(18, 2, 0, 50000, ALL_BUT_RATE)
 
 
-@pytest.mark.parametrize("W,n_mac,mul_lat", [(12, 1, 0), (24, 6, 1)])
+@pytest.mark.parametrize("W,n_mac,mul_lat", [(12, 1, 0), (24, 6, 1), (18, 2, 2)])
 def test_scenario_bit_exact_formats(W, n_mac, mul_lat):
-    """The full loop is format- and N_MAC-generic."""
+    """The full loop is format-, N_MAC- and MUL_LAT-generic; (18, 2, 2) is the Quartus timing
+    fallback build (quartus/README.md)."""
     _run(W, n_mac, mul_lat, 50000, SCENARIO_TESTS)
 
 

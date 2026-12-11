@@ -22,7 +22,7 @@
 //             load, held otherwise.
 // rst is synchronous, active high, aborts a step in progress (busy, done, x, sat -> 0).
 //
-// Datapath: ONE WPxWP multiplier (MUL_LAT register stages) and one accumulator. The 48
+// Datapath: ONE WPxWP multiplier (MUL_LAT cycles latency) and one accumulator. The 48
 // products are issued one per cycle, row-major: product p = 8*r + j (row r = 0..5), j = 0..5
 // Ad[r][j]*x[j]; j = 6,7 Bd[r][j-6]*du[j-6] (shifted left by SHB). The accumulator restarts at
 // j = 0, so the finished row sum is rounded/saturated into a staging register in the cycle
