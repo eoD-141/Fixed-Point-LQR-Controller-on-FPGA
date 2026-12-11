@@ -94,8 +94,15 @@ def default_model():
 
 
 def _k_key(K):
-    """Hashable cache key for a gain matrix (None = default gains)."""
-    return None if K is None else tuple(float(v) for v in np.ravel(K))
+    """Hashable cache key for a gain matrix (None = default gains). K must be finite, 2x6."""
+    if K is None:
+        return None
+    K = np.asarray(K, float)
+    if K.shape != (2, 6):
+        raise ValueError(f"K must be 2x6, got shape {K.shape}")
+    if not np.all(np.isfinite(K)):
+        raise ValueError("K must be finite")
+    return tuple(float(v) + 0.0 for v in K.ravel())     # + 0.0 maps -0.0 to 0.0
 
 
 @functools.lru_cache(maxsize=64)
@@ -104,6 +111,10 @@ def _range_maxima(k_key=None) -> tuple:
     Ad, Bd, K = default_model()
     if k_key is not None:
         K = np.asarray(k_key, float).reshape(2, 6)
+        rho = float(np.abs(np.linalg.eigvals(Ad - Bd @ K)).max())
+        if rho >= 1.0:
+            raise ValueError(f"closed loop with these gains is unstable "
+                             f"(spectral radius of Ad - Bd.K = {rho:.6f})")
     u_ff = p["m"] * p["g"] / 2
     state = thrust = 0.0
     for sc in RANGE_SCENARIOS.values():
@@ -120,6 +131,8 @@ def _range_maxima(k_key=None) -> tuple:
         state = max(state, np.abs(x).max(), np.abs(x_ref).max(), np.abs(e).max())
         thrust = max(thrust, np.abs(v).max(), np.abs(u_ff - v).max(), np.abs(r["u"]).max(),
                      np.abs(d).max(), u_ff, p["F_max"])
+    if not (np.isfinite(state) and np.isfinite(thrust) and state < 1e6 and thrust < 1e6):
+        raise ValueError("closed loop with these gains diverges in the range-analysis scenarios")
     return (("state", float(state)), ("thrust", float(thrust)),
             ("gain", float(np.abs(K).max())), ("Ad", float(np.abs(Ad).max())),
             ("Bd", float(np.abs(Bd).max())))
@@ -169,9 +182,14 @@ def choose(W: int, WP: int = 32, mode: str = "nearest", K=None) -> Formats:
     if mode not in ("nearest", "trunc"):
         raise ValueError(f"unknown rounding mode {mode!r}")
     m = range_maxima(K)
-    FS = _frac_signal(m["state"], W)
-    FK = _frac_signal(m["gain"], W)
-    FU = _frac_signal(m["thrust"], W)
+    try:
+        FS = _frac_signal(m["state"], W)
+        FK = _frac_signal(m["gain"], W)
+        FU = _frac_signal(m["thrust"], W)
+    except ValueError:
+        big = max(("state", "gain", "thrust"), key=lambda k: m[k])
+        raise ValueError(f"{big} range {m[big]:.3g} (x{HEADROOM:g} headroom) does not fit "
+                         f"{W}-bit words") from None
     FP = _frac_signal(m["state"], WP)
     FA = _frac_const(m["Ad"], WP)
     FB = min(_frac_const(m["Bd"], WP), FA + FP - FU)

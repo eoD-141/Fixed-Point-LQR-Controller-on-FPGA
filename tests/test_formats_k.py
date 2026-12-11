@@ -1,6 +1,4 @@
 """K-aware formats: formats.choose(..., K=) follows retuned gains (Plan 2, Task 1)."""
-import time
-
 import numpy as np
 import pytest
 
@@ -41,11 +39,25 @@ def test_retuned_dlqr_gains_fit(W, a, b):
 
 def test_range_maxima_cached():
     K = K0 * 1.2345
-    t0 = time.perf_counter()
     m1 = formats.range_maxima(K)
-    t1 = time.perf_counter()
+    hits = formats._range_maxima.cache_info().hits
     m2 = formats.range_maxima(np.array(K))
-    t2 = time.perf_counter()
     assert m1 == m2
-    assert (t2 - t1) * 10 < (t1 - t0)
+    assert formats._range_maxima.cache_info().hits == hits + 1
     assert m1["gain"] == pytest.approx(np.abs(K).max())
+
+
+@pytest.mark.parametrize("K,match", [
+    (np.full((2, 6), np.nan), "finite"),
+    (K0.T, "2x6"),
+    (K0[:1], "2x6"),
+    (-K0, "unstable"),
+])
+def test_infeasible_K_rejected(K, match):
+    with pytest.raises(ValueError, match=match):
+        choose(18, K=K)
+
+
+def test_K_too_large_for_word_length():
+    with pytest.raises(ValueError, match="does not fit 8-bit words"):
+        choose(8, K=K0 * 1000)
