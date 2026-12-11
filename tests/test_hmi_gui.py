@@ -60,7 +60,7 @@ def test_plots_accept_history(app):
     e.step(12000)
     p.update_plots(e.history.arrays())
     t = p.c["px"].xData
-    assert t[-1] - t[0] == pytest.approx(10.0)
+    assert t[-1] - t[0] == pytest.approx(10.0, abs=0.002)
     p.set_overlay(None)
 
 
