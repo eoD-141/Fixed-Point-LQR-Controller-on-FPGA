@@ -13,7 +13,7 @@ Open a Quartus Prime command shell (Lite 18.1 or newer) and run:
 
 ## What to check
 1. Timing Analyzer, **Slow 1200mV 85C Model**, setup summary for `clk50`: worst slack >= 0.
-2. Report Unconstrained Paths: zero unconstrained setup/hold paths and clocks (all non-clock I/O is deliberately cut with false paths in the `.sdc`).
+2. Report Unconstrained Paths: expect zero unconstrained setup/hold paths and clocks, because all non-clock I/O is cut with false paths in the `.sdc` (not yet confirmed by a Quartus run; if any remain, add constraints for them).
 3. Fitter, Resource Usage: "Embedded Multiplier 9-bit elements" > 0 (otherwise the datapath was optimised away).
 4. Copy the numbers into `docs/results/quartus_default.md`.
 
