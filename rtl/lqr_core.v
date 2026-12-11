@@ -24,9 +24,15 @@
 // Timing (cnt counts cycles after the edge that accepts start, "edge 0"):
 //   cnt = 0..L-1                 operands of product j = cnt enter the multipliers
 //   cnt = MUL_LAT..MUL_LAT+L-1   product j = cnt - MUL_LAT added at the cycle's end edge
-//   cnt = L+MUL_LAT              v_r = round_sat(sum of partial accumulators) registered
-//   cnt = L+MUL_LAT+1            u_r = clamp(sat(u_ff_r - v_r)) and flags registered, done
-// LATENCY: done is high after edge LATENCY = 12/N_MAC + MUL_LAT + 2.
+//   cnt = L+MUL_LAT              N_MAC < 6:  v_r = round_sat(sum of partial accumulators)
+//                                N_MAC >= 6: row sums registered (balanced adder tree output)
+//   cnt = L+MUL_LAT+TREE_LAT     v_r = round_sat(registered row sums) registered
+//   cnt = L+MUL_LAT+TREE_LAT+1   u_r = clamp(sat(u_ff_r - v_r)) and flags registered, done
+// Partial accumulators are added by a balanced binary tree (ceil(log2 N_MAC) adder levels,
+// padded with zeros to a power of two). For N_MAC >= 6 (TREE_LAT = 1) the two row sums are
+// registered after the tree so round/saturate starts from a register (50 MHz at N_MAC = 12).
+// LATENCY: done is high after edge LATENCY = 12/N_MAC + MUL_LAT + 2 + TREE_LAT, with
+// TREE_LAT = (N_MAC >= 6) ? 1 : 0.
 // Verilog-2001.
 module lqr_core #(
     parameter W       = 18,
@@ -52,7 +58,9 @@ module lqr_core #(
     output reg [2:0]      flags
 );
     localparam L       = 12 / N_MAC;           // products per MAC
-    localparam LATENCY = L + MUL_LAT + 2;      // start edge -> done edge (see header)
+    localparam TREE_LAT = (N_MAC >= 6) ? 1 : 0; // registered adder-tree output
+    localparam LATENCY = L + MUL_LAT + 2 + TREE_LAT;  // start edge -> done edge (see header)
+    localparam VC      = L + MUL_LAT + TREE_LAT;      // cnt at which v is registered
     localparam AW      = 2 * W + 3;            // exact accumulator width
     localparam SH      = FK + FS - FU;         // accumulator -> thrust shift
     localparam CW      = 8;                    // cnt width: LATENCY must be < 256
@@ -127,18 +135,49 @@ module lqr_core #(
     endgenerate
 
     // ---------------------------------------------------------------- stage 1: v
-    // exact sum of the partial accumulators (the true sum fits AW bits, so wrap-around
-    // in intermediate terms cannot occur)
-    reg signed [AW-1:0] sum0, sum1;
-    integer m;
-    always @* begin
-        sum0 = {AW{1'b0}};
-        sum1 = {AW{1'b0}};
-        for (m = 0; m < N_MAC; m = m + 1) begin
-            sum0 = sum0 + $signed(acc0_flat[m*AW +: AW]);
-            sum1 = sum1 + $signed(acc1_flat[m*AW +: AW]);
+    // exact sum of the partial accumulators by a balanced binary tree (the true sum fits AW
+    // bits, so wrap-around in intermediate terms cannot affect the result). Level l has
+    // P >> l nodes; node n of level l is at offset OFF(l) + n in the flat tree vector, where
+    // OFF(l) = 2P - (P >> (l-1)) for l >= 1 and OFF(0) = 0. Level 0 = accumulators, zero padded.
+    localparam P  = (N_MAC <= 1) ? 1 : (N_MAC <= 2) ? 2 : (N_MAC <= 4) ? 4 : (N_MAC <= 8) ? 8 : 16;
+    localparam LV = (P == 1) ? 0 : (P == 2) ? 1 : (P == 4) ? 2 : (P == 8) ? 3 : 4;  // log2(P)
+
+    wire signed [AW-1:0] sum0_t, sum1_t;
+    genvar gr, gl, gn;
+    generate
+        for (gr = 0; gr < 2; gr = gr + 1) begin : g_tree
+            wire [N_MAC*AW-1:0]  accs = (gr == 0) ? acc0_flat : acc1_flat;
+            wire [(2*P-1)*AW-1:0] t;
+            for (gn = 0; gn < P; gn = gn + 1) begin : g_leaf
+                if (gn < N_MAC) begin : g_acc
+                    assign t[gn*AW +: AW] = accs[gn*AW +: AW];
+                end else begin : g_pad
+                    assign t[gn*AW +: AW] = {AW{1'b0}};
+                end
+            end
+            for (gl = 1; gl <= LV; gl = gl + 1) begin : g_lvl
+                for (gn = 0; gn < (P >> gl); gn = gn + 1) begin : g_add
+                    assign t[(2*P - (P >> (gl-1)) + gn)*AW +: AW] =
+                        t[(((gl == 1) ? 0 : 2*P - (P >> (gl-2))) + 2*gn)*AW +: AW] +
+                        t[(((gl == 1) ? 0 : 2*P - (P >> (gl-2))) + 2*gn + 1)*AW +: AW];
+                end
+            end
+            if (gr == 0) begin : g_r0
+                assign sum0_t = t[((LV == 0) ? 0 : 2*P - (P >> (LV-1)))*AW +: AW];
+            end else begin : g_r1
+                assign sum1_t = t[((LV == 0) ? 0 : 2*P - (P >> (LV-1)))*AW +: AW];
+            end
         end
+    endgenerate
+
+    // N_MAC >= 6: register the row sums (free running; the accumulators are stable by then)
+    reg signed [AW-1:0] sum0_q, sum1_q;
+    always @(posedge clk) begin
+        sum0_q <= sum0_t;
+        sum1_q <= sum1_t;
     end
+    wire signed [AW-1:0] sum0 = TREE_LAT ? sum0_q : sum0_t;
+    wire signed [AW-1:0] sum1 = TREE_LAT ? sum1_q : sum1_t;
 
     wire signed [W-1:0] v0_c, v1_c;
     wire                vs0, vs1;
@@ -196,12 +235,12 @@ module lqr_core #(
                 end
             end else begin
                 cnt <= cnt + 1'b1;
-                if (cnt == L + MUL_LAT) begin
+                if (cnt == VC) begin
                     v0_r <= v0_c;
                     v1_r <= v1_c;
                     fv_r <= vs0 | vs1;
                 end
-                if (cnt == L + MUL_LAT + 1) begin
+                if (cnt == VC + 1) begin
                     busy   <= 1'b0;
                     done   <= 1'b1;
                     u_flat <= {u1, u0};

@@ -18,7 +18,7 @@
 //   edge A+2+LAT_C+LAT_P   plant done (new x_p, sat valid in the following cycle)
 //   edge A+3+LAT_C+LAT_P   tick_end: STATUS |= {sat, flags}, TICK_COUNT++, tick_done pulse
 // TICK_LATENCY = LAT_C + LAT_P + 3 (edge A -> edge that raises tick_done), with
-// LAT_C = 12/N_MAC + MUL_LAT + 2 and LAT_P = 48 + MUL_LAT + 1 (60 for the default build).
+// LAT_C = 12/N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0) and LAT_P = 48 + MUL_LAT + 1 (60 for the default build).
 // The sequencer is idle again after that edge, so the next tick can be accepted one edge
 // later: ticks are at least TICK_LATENCY + 1 cycles apart. With RUN, DIV must be at least
 // TICK_LATENCY + 1; a tick_gen pulse that arrives while a tick is running is dropped and sets
@@ -55,7 +55,7 @@ module lqr_system #(
     output [4:0]  status_o,         // STATUS register (board LEDs)
     output [6*WP-1:0] x_flat_o      // plant state, read-only tap (board display)
 );
-    localparam LAT_C        = 12 / N_MAC + MUL_LAT + 2;     // lqr_core LATENCY
+    localparam LAT_C        = 12 / N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0);   // lqr_core LATENCY
     localparam LAT_P        = 48 + MUL_LAT + 1;             // plant_linear LATENCY
     localparam TICK_LATENCY = LAT_C + LAT_P + 3;            // see header
     localparam [2*W-1:0] UHOVER = `LQR_UHOVER;
