@@ -28,9 +28,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 from model import study  # noqa: E402
 
 COLUMNS = ["W", "mode", "plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
-           "ss_rms_theta", "converged", "flags", "plant_sat_ticks"]
+           "ss_rms_theta", "converged", "float_converged", "float_max_abs", "flags",
+           "plant_sat_ticks"]
 BASE_COLUMNS = ["plant", "scenario", "rms_pos", "rms_theta", "max_pos", "max_theta",
-                "ss_rms_theta", "converged", "plant_sat_ticks"]
+                "ss_rms_theta", "converged", "float_converged", "float_max_abs", "plant_sat_ticks"]
 F_BEGIN, F_END = "<!-- FINDINGS-BEGIN -->", "<!-- FINDINGS-END -->"
 
 
@@ -67,6 +68,19 @@ def min_converging(rows, plant, mode, scenario):
         stable = W
     first = next((W for W, ok in pts if ok), None)
     return stable, first
+
+
+def float_diverged_pairs(rows):
+    """{(plant, scenario): float_max_abs} for pairs whose float reference does not converge."""
+    return {(r["plant"], r["scenario"]): r["float_max_abs"] for r in rows
+            if not r["float_converged"]}
+
+
+def always_plant_sat(rows, plant, scenario):
+    """True if plant_sat_ticks > 0 at every tested W (and mode) of the pair."""
+    pts = [r["plant_sat_ticks"] > 0 for r in rows
+           if (r["plant"], r["scenario"]) == (plant, scenario)]
+    return bool(pts) and all(pts)
 
 
 def plot_rms(rows, Ws, modes, plants, path):
@@ -153,23 +167,51 @@ def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_finding
     L += ["## Minimum converging W", "",
           "`stable` = lowest W from which every larger tested W converges; `lowest` = lowest "
           "single tested W that converged (`-` = none).", ""]
+    bad = float_diverged_pairs(rows)
     rws = []
     for p in plants:
         for m in modes:
             for sc in scs:
+                if (p, sc) in bad:
+                    continue
                 st, fi = min_converging(rows, p, m, sc)
-                rws.append([p, m, sc, st if st is not None else "-", fi if fi is not None else "-"])
-    L += [_table(["plant", "mode", "scenario", "stable", "lowest"], rws), ""]
+                rws.append([p, m, sc, st if st is not None else "-", fi if fi is not None else "-",
+                            "yes" if always_plant_sat(rows, p, sc) else "no"])
+    L += [_table(["plant", "mode", "scenario", "stable", "lowest", "plant sat at every W"], rws), "",
+          "`plant sat at every W` = yes: the plant state exceeds its format range "
+          "(sized by range analysis on the 1 m scenarios, `model/formats.py` RANGE_SCENARIOS) at "
+          "every tested W, so the plant saturates regardless of the controller and the result "
+          "reflects the plant range, not the controller word length.", ""]
     L += ["## RMS error vs W", "",
           "RMS position error (m) against the float closed loop, one table per scenario "
           "(plot: `%s/rms_pos_vs_W.png`). Further metrics for every point are in results.csv." %
           out.name, ""]
     for sc in scs:
         cols = [(p, m) for p in plants for m in modes]
+        cols = [(p, m) for p, m in cols if (p, sc) not in bad]
+        if not cols:
+            L += [f"### {sc}", "", "No plant with a converging float reference (see the "
+                  "float-divergent section below).", ""]
+            continue
         hdr = ["W"] + [f"{p}/{m}" for p, m in cols]
         by = {(r["W"], r["plant"], r["mode"]): r["rms_pos"] for r in rows if r["scenario"] == sc}
-        L += [f"### {sc}", "", _table(hdr, [[W] + [by.get((W, p, m), "-") for p, m in cols]
-                                              for W in Ws]), ""]
+        L += [f"### {sc}", ""]
+        sat = sorted({p for p, _ in cols if always_plant_sat(rows, p, sc)})
+        if sat:
+            L += ["Note: plant state exceeds the plant format range (plant_sat_ticks > 0 at "
+                  "every W) for: %s." % ", ".join(sat), ""]
+        L += [_table(hdr, [[W] + [by.get((W, p, m), "-") for p, m in cols] for W in Ws]), ""]
+    L += ["## Cases where the float LQR loop itself fails (linear-assumption breakdown)", "",
+          "For these (plant, scenario) pairs the float closed loop of the same plant does not "
+          "converge (same criterion as `converged`), so fixed-vs-float error is not meaningful "
+          "and they are excluded from the tables above. Rows stay in results.csv. "
+          "`float_max_abs` = max |state| of the float run over all states and ticks.", ""]
+    if bad:
+        L += [_table(["plant", "scenario", "float_max_abs", "plant sat at every W"],
+                     [[p, sc, v, "yes" if always_plant_sat(rows, p, sc) else "no"]
+                      for (p, sc), v in sorted(bad.items())]), ""]
+    else:
+        L += ["None in the tested grid.", ""]
     L += ["![RMS position error vs W](%s/rms_pos_vs_W.png)" % out.name, ""]
     for name, W in plots:
         L += [f"![large_angle theta, W={W}]({out.name}/{name})", ""]
@@ -218,7 +260,8 @@ def main(argv=None):
         w = csv.DictWriter(fh, fieldnames=BASE_COLUMNS)
         w.writeheader()
         w.writerows([{c: b[c] for c in BASE_COLUMNS} for b in base])
-    plot_rms(rows, Ws, a.modes, a.plants, out / "rms_pos_vs_W.png")
+    bad = float_diverged_pairs(rows)
+    plot_rms([r for r in rows if (r["plant"], r["scenario"]) not in bad], Ws, a.modes, a.plants, out / "rms_pos_vs_W.png")
     plots = plot_theta(rows, a.plants, a.modes, out)
     rtl = run_rtl(max(1, a.jobs)) if a.rtl else None
     old = None

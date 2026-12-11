@@ -9,7 +9,8 @@ from model import study
 
 ROOT = Path(__file__).resolve().parent.parent
 METRICS = ("rms_pos", "rms_theta", "max_pos", "max_theta", "ss_rms_theta")
-KEYS = {"W", "mode", "plant", "scenario", *METRICS, "converged", "flags", "plant_sat_ticks"}
+KEYS = {"W", "mode", "plant", "scenario", *METRICS, "converged", "float_converged",
+        "float_max_abs", "flags", "plant_sat_ticks"}
 
 
 def test_scenarios_defined():
@@ -62,3 +63,27 @@ def test_cli_small_grid(tmp_path):
     assert "Minimum converging W" in md and "Plant-only baseline" in md
     assert "scripts/quartus_sweep.py" in md
     assert (out / "rms_pos_vs_W.png").is_file()
+
+
+def test_float_converged_flag():
+    ok = study.run_one(18, "nearest", "linear", "step_xz")
+    assert ok["float_converged"] is True and 0 < ok["float_max_abs"] < 16
+    bad = study.run_one(18, "nearest", "nonlinear", "large_step")
+    assert bad["float_converged"] is False and bad["float_max_abs"] > 16
+    b = study.plant_only_baseline("nonlinear", "large_step")
+    assert b["float_converged"] is False and b["float_max_abs"] == bad["float_max_abs"]
+
+
+def test_cli_float_divergent_section(tmp_path):
+    out = tmp_path / "fxp_study"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "fxp_study.py"), "--W", "18",
+                        "--plants", "nonlinear", "--modes", "nearest", "--jobs", "2",
+                        "--out", str(out)], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    md = (tmp_path / "fxp_study.md").read_text()
+    head = "## Cases where the float LQR loop itself fails (linear-assumption breakdown)"
+    assert head in md
+    sec = md.split(head)[1].split("\n## ")[0]
+    assert "large_step" in sec and "float_max_abs" in sec
+    mc = md.split("## Minimum converging W")[1].split("\n## ")[0]
+    assert "large_step" not in mc and "step_xz" in mc
