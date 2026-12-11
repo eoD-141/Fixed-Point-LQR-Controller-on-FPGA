@@ -93,7 +93,7 @@ def test_top_exposes_fallback_parameters():
 
 
 @pytest.mark.skipif(shutil.which("iverilog") is None, reason="iverilog not installed")
-@pytest.mark.parametrize("extra", [[], ["-Pde10lite_top.MUL_LAT=1"]])
+@pytest.mark.parametrize("extra", [[], ["-Pde10lite_top.MUL_LAT=1"], ["-Pde10lite_top.MUL_LAT=2"]])
 def test_iverilog_elaborates(extra, tmp_path):
     files = [str(f) for f in listed_files()]
     cmd = ["iverilog", "-g2005", "-s", "de10lite_top", "-I", str(QDIR / "../rtl/gen"),

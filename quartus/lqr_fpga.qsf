@@ -40,8 +40,9 @@ set_global_assignment -name VERILOG_INPUT_VERSION VERILOG_2001
 set_global_assignment -name SEARCH_PATH ../rtl/gen
 set_global_assignment -name SDC_FILE lqr_fpga.sdc
 
-# Parameter overrides for de10lite_top (timing fallback: uncomment if clk50 setup slack < 0)
-# set_parameter -name MUL_LAT 1
+# Parameter overrides for de10lite_top (timing fallback: uncomment if clk50 setup slack < 0;
+# MUL_LAT 2 = input + output registers around every multiplier, see README.md)
+# set_parameter -name MUL_LAT 2
 
 # Pin locations and I/O standards
 

@@ -13,7 +13,7 @@ module de10lite_top #(
     parameter CLKS_PER_BIT = 434,
     parameter DIV          = 50000,
     parameter N_MAC        = 2,     // MAC units in lqr_core (1,2,3,6,12)
-    parameter MUL_LAT      = 0      // register stages per multiplier (timing fallback: 1)
+    parameter MUL_LAT      = 0      // multiplier latency (timing fallback: 2 = in+out regs)
 ) (
     input         MAX10_CLK1_50,
     input  [1:0]  KEY,

@@ -4,7 +4,7 @@ Files: `lqr_fpga.qpf` (project), `lqr_fpga.qsf` (device, sources, pins), `lqr_fp
 Pin sources are cited at the top of the `.qsf`. This project has not yet been compiled (Quartus was not available when it was written).
 
 ## Run on Windows
-Open a Quartus Prime command shell (Lite 18.1 or newer) and run:
+Open a Quartus Prime command shell (Quartus Prime Lite with MAX 10 device support) and run:
 
     cd <repo>\quartus
     quartus_sh -t build.tcl
@@ -20,9 +20,11 @@ Open a Quartus Prime command shell (Lite 18.1 or newer) and run:
 ## Fallback if setup slack < 0
 `de10lite_top` exposes `N_MAC` (default 2) and `MUL_LAT` (default 0), passed to `lqr_system`. In `lqr_fpga.qsf` uncomment
 
-    set_parameter -name MUL_LAT 1
+    set_parameter -name MUL_LAT 2
 
-and rebuild. Record in the results doc that the fallback was needed. Note one tick then takes a few more cycles (see lqr_system.v latency comments).
+and rebuild. With `MUL_LAT=2` every `fxp_mul` registers its inputs and its product (`rtl/fxp_mul.v`), so the multiply sits between two registers; the MAX 10 embedded multiplier has its own input and output registers that such registers can be placed in (MAX 10 Embedded Multipliers User Guide: [Input Register](https://www.intel.com/content/www/us/en/docs/programmable/683467/current/input-register.html), [Output Register](https://www.intel.com/content/www/us/en/docs/programmable/683467/current/output-register.html)). Whether the Fitter actually used them shows in its resource/DSP report. `MUL_LAT=1` only adds an output register, leaving the multiplier's input path unregistered.
+
+Record in the results doc that the fallback was needed. Results stay bit-exact for any `MUL_LAT`; one tick takes 2·MUL_LAT more cycles (TICK_LATENCY formula in `rtl/lqr_system.v` and `docs/register_map.md`).
 
 ## Consistency check (no Quartus needed)
 `python3 -m pytest tests/test_quartus_project.py` checks pin and I/O-standard coverage against the top-level ports, that listed files exist, and that `iverilog -g2005 -s de10lite_top` elaborates the file list.
