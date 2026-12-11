@@ -24,6 +24,8 @@
 // TICK_LATENCY + 1; a tick_gen pulse that arrives while a tick is running is dropped and sets
 // STATUS.OVERRUN (bit4). A STEP written while a tick is running waits (stays pending).
 //
+// status_o: STATUS register (docs/register_map.md); x_flat_o: plant state, element i at
+// [i*WP +: WP]; both are read-only taps for the board top.
 // tick_done: 1-cycle pulse after the edge that ends a tick (X, U, STATUS, TICK_COUNT updated).
 // rst is synchronous, active high. Verilog-2001.
 `include "lqr_params.vh"
@@ -48,7 +50,9 @@ module lqr_system #(
     input         we,
     input         re,
     output [31:0] rdata,
-    output reg    tick_done
+    output reg    tick_done,
+    output [4:0]  status_o,         // STATUS register (board LEDs)
+    output [6*WP-1:0] x_flat_o      // plant state, read-only tap (board display)
 );
     localparam LAT_C        = 12 / N_MAC + MUL_LAT + 2;     // lqr_core LATENCY
     localparam LAT_P        = 48 + MUL_LAT + 1;             // plant_linear LATENCY
@@ -115,12 +119,14 @@ module lqr_system #(
         .addr(addr), .wdata(wdata), .we(we), .re(re), .rdata(rdata),
         .tick_start(go), .tick_end(tick_end), .tick_flags({p_sat, c_flags}),
         .overrun(overrun), .load_ack(load_ack),
-        .x_flat(xp_flat), .u_flat(u_flat),
+        .x_flat(xp_flat), .u_flat(u_flat), .status_o(status_o),
         .run(run), .step_req(step_req), .load_req(load_req), .soft_rst(srst),
         .k_flat(k_flat), .xref_flat(xref_flat), .uff_flat(uff_flat),
         .umin(umin), .umax(umax), .d_flat(d_flat), .x0_flat(x0_flat));
 
     tick_gen #(.DIV(DIV)) u_tick (.clk(clk), .rst(sys_rst), .en(run), .tick(tick));
+
+    assign x_flat_o = xp_flat;
 
     // plant (WP, FP) -> controller (W, FS), as twin.plant_to_ctrl
     genvar gi;
