@@ -8,6 +8,8 @@
 
 A discrete-time **LQR flight controller for a planar quadrotor**, written in synthesizable fixed-point Verilog for the Terasic DE10-Lite (Intel MAX 10 `10M50DAF484C7G`, 50 MHz). The controller and a simulated plant are closed in a loop **on the chip**. A Python twin reproduces the RTL arithmetic **bit for bit**, a desktop HMI flies the drone live on that twin and replays any flight through the real Verilog, and a 17-point word-length study plus a 48-build Quartus sweep measure what the fixed-point and hardware choices cost.
 
+**Design rationale:** the equations, tuning, architectural decisions and verification evidence behind each choice are in [docs/DESIGN_RATIONALE.md](docs/DESIGN_RATIONALE.md).
+
 ![HMI: the drone after a 1 m / 0.8 m step and a thrust kick, with the Verilog replay overlaid (magenta) and a 5000-of-5000-tick bit-exact check](docs/img/hmi_live.png)
 
 *The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
