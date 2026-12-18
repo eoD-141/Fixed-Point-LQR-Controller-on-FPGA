@@ -109,6 +109,19 @@ def test_rtl_other_word_length_and_nmac(tmp_path):
 
 
 @needs_iverilog
+def test_rtl_nmac12_adder_tree(tmp_path):
+    """N_MAC = 12 (registered balanced adder tree) replays bit-exact, with and without
+    multiplier pipelining, over a window that holds a retune, a kick and thrust clamping."""
+    seg = R.slice_segment(_flight().segment, 100, 200)
+    assert any(f & 4 for f in seg.flags)
+    for mul_lat in (0, 2):
+        res = R.run_job(R.write_job(seg, tmp_path / f"job{mul_lat}", n_mac=12, mul_lat=mul_lat))
+        v = R.compare(seg, res)
+        assert v.ok, v.detail
+        assert v.n == 200
+
+
+@needs_iverilog
 def test_cli_progress(tmp_path):
     e = Engine()
     e.set_setpoint(0.3, 0.0)

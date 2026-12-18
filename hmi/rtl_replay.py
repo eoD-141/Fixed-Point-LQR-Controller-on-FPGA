@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD_ROOT = ROOT / "build" / "hmi_rtl"
 SRC = ["rtl/fxp_round_sat.v", "rtl/fxp_mul.v", "rtl/lqr_core.v", "rtl/plant_linear.v",
        "rtl/tick_gen.v", "rtl/regfile.v", "rtl/lqr_system.v"]
-N_MAC_CHOICES = (1, 2, 3, 6)
+N_MAC_CHOICES = (1, 2, 3, 6, 12)
 MUL_LAT_CHOICES = (0, 1, 2)
 
 
