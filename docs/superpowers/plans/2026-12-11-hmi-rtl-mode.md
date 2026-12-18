@@ -19,7 +19,7 @@
 - Pass = for every replayed tick, RTL plant state after the tick, thrusts and STATUS flags (bits 0–3, cleared after each tick) equal the twin's.
 - Measured speed (Icarus, this container): about 450 ticks per second, so the HMI offers replay lengths 1, 2, 5, 10, 30 s (default 5 s, about 11 s of simulation plus a few seconds of build).
 - Builds go to `build/hmi_rtl/` (git-ignored); each job is its own directory.
-- `N_MAC` (1, 2, 3, 6) and `MUL_LAT` (0, 1, 2) are selectable, defaults 2 and 0 (the RTL supports them; results must be bit-exact for all).
+- `N_MAC` (1, 2, 3, 6; 12 added on 2026-12-18) and `MUL_LAT` (0, 1, 2) are selectable, defaults 2 and 0 (the RTL supports them; results must be bit-exact for all).
 - No Qt imports in `hmi/rtl_replay.py` or `hmi/rtl_tb.py`.
 - Without Icarus or cocotb the button reports the missing tool instead of failing silently; tests that need Icarus skip when `iverilog` is not on PATH.
 
@@ -84,7 +84,7 @@ docs/hmi.md, README.md, .gitignore
 **Interfaces — Consumes:** Task 1 `last_window`, `write_job`, `compare`, `to_physical`, CLI; Plan 2 `LivePlots.set_overlay`.
 
 **Interfaces — Produces:**
-- `RtlPanel(QGroupBox)` "Hardware check (Verilog via cocotb)": combo *Replay last* 1/2/5/10/30 s (default 5), combo *N_MAC* 1/2/3/6 (default 2), combo *Multiplier latency* 0/1/2 (default 0), button *Run in RTL* (becomes *Cancel* while running), `QProgressBar`, verdict label. Signals `run_requested(float seconds, int n_mac, int mul_lat)`, `cancel_requested()`; slots `set_running(bool)`, `set_progress(int k, int n)`, `show_verdict(ok: bool, text: str)`.
+- `RtlPanel(QGroupBox)` "Hardware check (Verilog via cocotb)": combo *Replay last* 1/2/5/10/30 s (default 5), combo *N_MAC* 1/2/3/6, plus 12 since 2026-12-18 (default 2), combo *Multiplier latency* 0/1/2 (default 0), button *Run in RTL* (becomes *Cancel* while running), `QProgressBar`, verdict label. Signals `run_requested(float seconds, int n_mac, int mul_lat)`, `cancel_requested()`; slots `set_running(bool)`, `set_progress(int k, int n)`, `show_verdict(ok: bool, text: str)`.
 - `MainWindow.run_rtl(seconds, n_mac, mul_lat)`: pauses the live run, cuts `last_window(engine.segment, seconds)` (refuses with a message if it has no ticks), writes the job under `build/hmi_rtl/<n>/`, starts `QProcess` with `sys.executable -m hmi.rtl_replay JOB_DIR`, parses `PROGRESS`/`DONE` lines, then compares and calls `plots.set_overlay(to_physical(...))` and `show_verdict`. Verdict text: `bit-exact: 5000 of 5000 ticks match (W=18, N_MAC=2, MUL_LAT=0)` in green, or `MISMATCH at t = 12.345 s (tick k): field u` in red. Process errors (no `iverilog`, build failure) show the last lines of stderr in red. Cancel kills the process. If the engine was reset while the job ran (its tick counter went backwards or the segment is gone), the result is discarded with a message. `MainWindow.rtl_process` exposes the `QProcess` for tests.
 - [ ] **Step 1: Write failing tests**
   - `test_rtl_panel_signals`: clicking *Run in RTL* emits `run_requested(5.0, 2, 0)`; after `set_running(True)` the button reads *Cancel* and clicking emits `cancel_requested`.

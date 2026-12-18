@@ -212,6 +212,7 @@ def test_rtl_panel_signals(app):
     p.cancel_requested.connect(lambda: got.append(("cancel",)))
     p.button.click()
     assert got == [("run", 5.0, 2, 0)]
+    assert [p.n_mac.itemData(i) for i in range(p.n_mac.count())] == [1, 2, 3, 6, 12]
     p.set_running(True)
     assert p.button.text() == "Cancel" and not p.n_mac.isEnabled()
     p.button.click()

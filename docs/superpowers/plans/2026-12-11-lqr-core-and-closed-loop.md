@@ -174,7 +174,7 @@ module lqr_core #(parameter W=18, FS=.., FK=.., FU=.., N_MAC=2, ROUND=1, MUL_LAT
   - `test_matches_twin_random`: 500 random `x, x_ref` (in range and near limits) using generated K; every `u_flat`, `flags` equals `twin.ctrl_step`.
   - `test_error_saturates_at_extremes`: `x_i = −2^(W−1)`, `x_ref_i = max` → flag bit0 set, output equals twin.
   - `test_start_while_busy_ignored`: second `start` during busy does not change result or cycle count; `rst` mid-step → `busy=0`, `u_flat=0`.
-  - `test_latency`: cycles from `start` to `done` = `12/N_MAC + MUL_LAT + 2` (document constant in module header if different, and assert that).
+  - `test_latency`: cycles from `start` to `done` = `12/N_MAC + MUL_LAT + 2` (document constant in module header if different, and assert that). *Superseded:* Plan 4 Task 3 added a registered balanced adder tree for N_MAC ≥ 6, so the implemented latency is `12/N_MAC + MUL_LAT + 2 + (N_MAC >= 6 ? 1 : 0)`.
   - Runner `test_lqr_core_runner` parametrized over `N_MAC` ∈ {1,2,3,6,12} × `W` ∈ {8,18,24} (formats from `formats.choose(W)`; consts regenerated per W in tmp dir).
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** → PASS.
 - [ ] **Step 5:** Commit `feat(rtl): lqr_core with configurable MAC count`.

@@ -91,7 +91,8 @@ The verdict reads `bit-exact: N of N ticks match (W, rounding, N_MAC, MUL_LAT)` 
 mean the twin and the RTL disagree, which the test suite is there to prevent; it is shown, never
 hidden. A run that fails (no `iverilog`, a build error) shows the end of the error output.
 
-*N_MAC* (multiply-accumulate units: 1, 2, 3 or 6) and *Multiplier latency* (0–2 pipeline
+*N_MAC* (multiply-accumulate units: 1, 2, 3, 6 or 12; 6 and 12 add a registered adder
+tree, so a tick takes one cycle more than 12/N_MAC alone suggests) and *Multiplier latency* (0–2 pipeline
 registers) change the hardware's area and latency, not its arithmetic, so every choice must
 give the same, bit-exact result. Icarus runs about 450 ticks per second in a test container,
 so 5 s of flight takes roughly 11 s plus a couple of seconds of build. Jobs are written to

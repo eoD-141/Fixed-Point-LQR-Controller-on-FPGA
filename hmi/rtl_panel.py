@@ -28,8 +28,8 @@ class RtlPanel(QGroupBox):
         for n in N_MAC_CHOICES:
             self.n_mac.addItem(str(n), n)
         self.n_mac.setCurrentIndex(N_MAC_CHOICES.index(2))
-        self.n_mac.setToolTip("Multiply-accumulate units in lqr_core (area vs latency); "
-                              "results must be identical for every choice")
+        self.n_mac.setToolTip("Multiply-accumulate units in lqr_core (area vs latency; 6 and 12 add a "
+                              "registered adder tree); results must be identical for every choice")
         self.mul_lat = QComboBox()
         for n in MUL_LAT_CHOICES:
             self.mul_lat.addItem(str(n), n)
