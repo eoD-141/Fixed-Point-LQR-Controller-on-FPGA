@@ -26,19 +26,21 @@ reports a missing `libEGL.so.1` or `libxkbcommon`, install them:
 | Left, below: readout | Current state of the twin next to the float reference, the thrusts, and the gain matrix K with its stored format. |
 | Centre: plots (last 10 s) | Position px, pz with dashed references; pitch angle θ; rotor thrusts with the 0 and F_max limits; and \|fixed point − float\| position error on a log axis. |
 | Right: controls | See below. |
-| Status bar | Time, tick, speed, word length and rounding, segment count. |
+| Status bar | Time, tick, speed, word length and rounding (one mode when controller and plant agree, else `ctrl … / plant …`), segment count. |
 
 ### Controls
 
 | Control | Effect |
 | --- | --- |
-| Run / Pause, Reset | Pause the clock; reset to hover at the origin (keeps W, rounding and tuning). |
+| Run / Pause, Reset | Pause the clock; reset to hover at the origin (keeps W, both rounding modes and tuning). |
 | Speed | 0.25×–4× real time (Ts = 1 ms, so 1× is 1000 controller ticks per second). |
 | Target px, pz, Go | Same as clicking: the reference is clamped to the arena (px −2..2 m, pz −1..2 m) and to what the state format can hold. |
 | Disturbance | Adds a thrust kick of the chosen strength to both rotors for 20 ms: *Push left/right* is differential (it tilts the drone, so it is pushed sideways), *Gust up/down* is common-mode. Kicks that overlap add up. |
 | LQR tuning | Five log sliders (×0.01 to ×100) multiplying the Bryson's-rule defaults in `model/params.py`: position, angle, velocity and rate weights in Q, thrust effort R. K is recomputed with `dlqr` on release. A retune that cannot work is refused with the reason, and the sliders spring back: for example position ×100 with R ×0.01 is stable as a linear system but diverges once the thrust clamp is active. |
-| Plant | *Linear* (the on-chip linear plant). *Nonlinear* is greyed out until Plan 4 adds the nonlinear plant. |
-| Word length, Rounding | Controller word length W (8–24 bits; the plant stays 32 bits) and round-to-nearest or truncate. |
+| Plant | *Linear* (the on-chip linear plant). *Nonlinear* is greyed out: the live view and *Run in RTL* use the linear plant; the nonlinear plant is covered by the RTL tests and the word-length study. |
+| Word length | Controller word length W (8–24 bits; the plant stays 32 bits). |
+| Controller rounding | Round-to-nearest or truncate inside the controller (`LQR_ROUND`): the error, output and plant-to-controller narrowings. |
+| Plant rounding | Round-to-nearest or truncate inside the simulated plant (`LQR_PROUND`), set independently of the controller, for example to see what a truncating plant model adds to the error. |
 | Format readout | The Q formats in use (Q*n*.*f* = *n* bits, *f* fraction bits) and the largest gain word against the word's limit. |
 | Flag lamps | Sticky saturation flags, same bits as the RTL `STATUS` register: error saturated, controller output saturated, thrust clamped, plant state saturated. *Clear* resets them. The clamp lamp lighting on a 1 m step is normal: the LQR asks for more thrust than a rotor has, and the clamp limits it to 0..F_max. |
 | Export CSV | All ticks since the last reset, in physical units, with the formats of each segment in `#` comment lines (pandas: `pd.read_csv(path, comment="#")`). `flags` is that tick's bitmask: 1 error sat, 2 output sat, 4 clamp, 8 plant sat. |
@@ -66,7 +68,8 @@ rebuild; that is why the HMI counts it as a new segment.
 
 A segment is a stretch of flight with constant formats: its formats, its constants, its
 starting plant state and every setpoint change, retune and kick, tick by tick. A change of
-word length or rounding, or a retune that needs new formats, starts a new segment from the
+word length, controller rounding or plant rounding, or a retune that needs new formats, starts
+a new segment from the
 current physical state, so the flight continues. Each segment can be replayed exactly
 (`hmi.engine.replay_segment`), and *Run in RTL* replays it through the Verilog.
 
@@ -78,7 +81,8 @@ telling the truth about the Verilog:
 1. The live run pauses, and the last 1–30 s of the current segment (default 5 s) are cut into
    a job: formats, constants, the plant state, reference and gains at the first tick, and
    every setpoint change, retune and kick in the window (`hmi/rtl_replay.py`).
-2. A generated `lqr_params.vh` with that segment's formats is written next to the job, and
+2. A generated `lqr_params.vh` with that segment's formats (including `LQR_ROUND` and
+   `LQR_PROUND`, so both rounding modes match the segment) is written next to the job, and
    `lqr_system` (the real RTL, linear plant) is built with Icarus and run by cocotb
    (`hmi/rtl_tb.py`) in a separate process, so the window stays responsive. The testbench
    drives the register bus as a host would: XREF/K shadow writes plus COMMIT at the tick
