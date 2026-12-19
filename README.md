@@ -12,7 +12,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 
 ![HMI: the drone after a 1 m / 0.8 m step and a thrust kick, with the Verilog replay overlaid (magenta) and a 5000-of-5000-tick bit-exact check](docs/img/hmi_live.png)
 
-*The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
+*The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, controller and plant both round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
 
 ## Highlights
 
