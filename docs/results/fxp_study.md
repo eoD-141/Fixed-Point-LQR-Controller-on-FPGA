@@ -182,7 +182,7 @@ Float controller driving the integer plant (WP=32), so the quantisation of the p
 
 ## RTL bit-exactness sweep
 
-`LQR_SWEEP=1 pytest sim/test_study_rtl.py`: closed-loop RTL vs twin, every tick, W = 8..24 x PLANT in (0, 1): **PASS**. pytest: `34 passed in 38.31s`.
+`LQR_SWEEP=1 LQR_STUDY_WP=32 LQR_STUDY_PMODE=nearest LQR_STUDY_MODES=nearest pytest sim/test_study_rtl.py`: closed-loop RTL vs twin, every tick, W = 8..24 x PLANT in (0, 1), WP = 32, controller rounding nearest, plant rounding nearest: **PASS**. pytest: `34 passed in 38.31s`.
 
 <!-- FINDINGS-BEGIN -->
 ## Findings

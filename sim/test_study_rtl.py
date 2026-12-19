@@ -1,6 +1,10 @@
 """Closed-loop RTL vs twin, bit for bit, across controller word lengths (Task 8 study).
 
-Default: W in (8, 24) x PLANT in (0, 1). With env LQR_SWEEP=1: W in 8..24. Each build runs two
+Default: W in (8, 24) x PLANT in (0, 1). With env LQR_SWEEP=1: W in 8..24. The plant setting
+comes from env LQR_STUDY_WP (default 32) and LQR_STUDY_PMODE (default nearest), the controller
+rounding modes from LQR_STUDY_MODES (comma list, default nearest); scripts/fxp_study.py --rtl
+sets them per sweep. W above WP - 2 is skipped (the plant must be 2 bits wider). Each build
+runs two
 short study scenarios (step_xz 200 ticks, kick 100 ticks). The helpers are those of
 test_lqr_system / test_lqr_system_nl (imported, not copied).
 
@@ -21,7 +25,11 @@ RTL_SCENARIOS = {
     "step_xz": dict(study.STUDY_SCENARIOS["step_xz"], n_ticks=200),
     "kick": dict(study.STUDY_SCENARIOS["kick"], n_ticks=100),
 }
-WS = list(range(8, 25)) if os.environ.get("LQR_SWEEP") == "1" else [8, 24]
+STUDY_WP = int(os.environ.get("LQR_STUDY_WP", study.WP))
+STUDY_PMODE = os.environ.get("LQR_STUDY_PMODE", study.PMODE)
+STUDY_MODES = [m for m in os.environ.get("LQR_STUDY_MODES", "nearest").split(",") if m]
+WS = [W for W in (range(8, 25) if os.environ.get("LQR_SWEEP") == "1" else (8, 24))
+      if W <= study.max_w(STUDY_WP)]
 
 
 @cocotb.test()
@@ -47,17 +55,20 @@ async def study_bit_exact(dut, scenario):
     assert tr["tick_count"] == nt
 
 
+@pytest.mark.parametrize("mode", STUDY_MODES)
 @pytest.mark.parametrize("plant", [0, 1])
 @pytest.mark.parametrize("W", WS)
-def test_study_rtl(W, plant):
-    """RTL == twin every tick for the study scenarios at (W, PLANT)."""
+def test_study_rtl(W, plant, mode):
+    """RTL == twin every tick for the study scenarios at (W, PLANT, controller mode) and the
+    plant setting (STUDY_WP, STUDY_PMODE); each setting gets its own generated-header folder."""
     import xml.etree.ElementTree as ET
     from conftest import build_and_test, gen_params_for
-    gdir, _ = gen_params_for(W)
+    gdir, f = gen_params_for(W, STUDY_WP, mode, STUDY_PMODE)
     want = [f"study_bit_exact/scenario={nm}" for nm in RTL_SCENARIOS]
     xml = build_and_test("lqr_system", SRC,
-                         {"W": W, "N_MAC": 2, "MUL_LAT": 0, "DIV": 50000, "ROUND": 1,
-                          "PROUND": 1, "PLANT": plant},
+                         {"W": W, "N_MAC": 2, "MUL_LAT": 0, "DIV": 50000,
+                          "ROUND": int(mode == "nearest"), "PROUND": int(STUDY_PMODE == "nearest"),
+                          "PLANT": plant},
                          "test_study_rtl", includes=[str(gdir)], testcase=want)
     ran = [tc.get("name") for tc in ET.parse(xml).getroot().iter("testcase")]
     assert sorted(ran) == sorted(want), f"ran {ran}, requested {want}"

@@ -147,6 +147,22 @@ def test_word_length_control_updates_readout(win):
     assert "Q10." in win.controls.fmt_label.text()
 
 
+def test_plant_rounding_control(win):
+    """The Plant rounding box changes only the plant's rounding (new segment) and the status
+    bar names both modes once they differ."""
+    win.advance(0.03)
+    win.controls.pmode.setCurrentIndex(win.controls.pmode.findData("trunc"))
+    win.advance(0.03)
+    assert (win.engine.fmt.mode, win.engine.fmt.pmode) == ("nearest", "trunc")
+    assert len(win.engine.segments) == 2
+    assert "ctrl nearest / plant trunc" in win.status.text()
+    assert "new segment" in win.controls.msg.text()
+    win.controls.mode.setCurrentIndex(win.controls.mode.findData("trunc"))
+    win.advance(0.03)
+    assert (win.engine.fmt.mode, win.engine.fmt.pmode) == ("trunc", "trunc")
+    assert "W=18 trunc " in win.status.text()
+
+
 def test_rejected_tuning_shows_message(win):
     win.controls.tuning_changed.emit(Tuning(q_pos=100, r=0.01))
     assert win.engine.last_error and win.engine.last_error in win.controls.msg.text()

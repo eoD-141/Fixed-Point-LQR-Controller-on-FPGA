@@ -69,6 +69,46 @@ def test_cli_small_grid(tmp_path):
     assert (out / "rms_pos_vs_W.png").is_file()
 
 
+def test_plant_setting_changes_result_and_defaults_unchanged():
+    """wp / pmode reach the plant: the defaults reproduce the old call, a truncating or
+    narrower plant changes the error, and W must stay at most wp - 2."""
+    base = study.run_one(18, "nearest", "linear", "hover_offset")
+    assert study.run_one(18, "nearest", "linear", "hover_offset", 32, "nearest") == base
+    trunc = study.run_one(18, "nearest", "linear", "hover_offset", 32, "trunc")
+    narrow = study.run_one(18, "nearest", "linear", "hover_offset", 20, "nearest")
+    assert trunc["rms_pos"] != base["rms_pos"] and narrow["rms_pos"] != base["rms_pos"]
+    assert study.max_w(20) == 18 and study.max_w(32) == 24 and study.baseline_w(24) == 22
+    b = study.plant_only_baseline("linear", "step_xz", 24, "trunc")
+    assert b["converged"] is True
+    with pytest.raises(ValueError):
+        study.simulate(20, "nearest", "linear", "kick", wp=20)
+
+
+def test_cli_one_folder_per_plant_setting(tmp_path):
+    """Each (WP, pmode) gets its own folder and report; the default keeps <out>; W > WP - 2
+    is skipped for that setting only."""
+    pytest.importorskip("matplotlib")
+    out = tmp_path / "fxp_study"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "fxp_study.py"), "--W", "12", "20",
+                        "--plants", "linear", "--modes", "nearest", "--WP", "20", "32",
+                        "--pmode", "nearest", "trunc", "--jobs", "2", "--out", str(out)],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+    want = {(32, "nearest"): (out, 2), (32, "trunc"): (tmp_path / "fxp_study_WP32_plant-trunc", 2),
+            (20, "nearest"): (tmp_path / "fxp_study_WP20_plant-nearest", 1),
+            (20, "trunc"): (tmp_path / "fxp_study_WP20_plant-trunc", 1)}
+    for (wp, pm), (d, nW) in want.items():
+        with open(d / "results.csv", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        assert len(rows) == nW * 5, d
+        md = (d.parent / (d.name + ".md")).read_text()
+        assert f"plant word length WP={wp}; plant rounding {pm};" in md
+        assert f"(WP={wp}, plant rounding {pm})" in md
+    assert "skipping W=[20]" in r.stdout
+    a = (out / "results.csv").read_text()
+    assert a != (tmp_path / "fxp_study_WP32_plant-trunc" / "results.csv").read_text()
+
+
 def test_float_converged_flag():
     ok = study.run_one(18, "nearest", "linear", "step_xz")
     assert ok["float_converged"] is True and 0 < ok["float_max_abs"] < 16
