@@ -128,6 +128,34 @@ def test_mode_change_starts_segment():
     assert e.fmt.mode == "trunc" and len(e.segments) == 2
 
 
+def test_plant_rounding_independent_of_controller():
+    """Plant rounding switches on its own: new segment, controller mode untouched, and the
+    trajectory differs from the all-nearest run; the segment still replays bit for bit."""
+    ref, e = Engine(), Engine()
+    for x in (ref, e):
+        x.set_setpoint(0.5, 0.2)
+        x.step(3)
+    assert e.set_pmode("trunc")
+    assert (e.fmt.mode, e.fmt.pmode, e.pmode) == ("nearest", "trunc", "trunc")
+    assert len(e.segments) == 2
+    ref.step(200)
+    e.step(200)
+    assert ref.segment.x_p[-1] != e.segment.x_p[-1]
+    r = replay_segment(e.segment)
+    assert (r["x_p"], r["u"], r["flags"]) == (e.segment.x_p, e.segment.u, e.segment.flags)
+    assert e.set_mode("trunc") and e.set_word_length(12)      # pmode kept across reformats
+    assert e.fmt.pmode == "trunc"
+    e.reset()
+    assert e.fmt.pmode == "trunc"
+    assert not e.set_pmode("banker")
+    assert "rejected" in e.last_error and e.fmt.pmode == "trunc"
+
+
+def test_engine_pmode_argument():
+    e = Engine(pmode="trunc")
+    assert (e.fmt.mode, e.fmt.pmode) == ("nearest", "trunc")
+
+
 def test_reset():
     e = Engine(W=12)
     e.set_setpoint(1, 1)

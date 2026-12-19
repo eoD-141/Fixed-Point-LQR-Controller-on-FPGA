@@ -14,8 +14,8 @@ offset in the segment:
     "dist":  2 words (W, FU)    thrust disturbance for that tick only            (DIST)
 
 These have the same semantics as the RTL register file (docs/register_map.md). A change of
-word length, rounding mode, or a retune whose gains need other formats starts a new segment
-from the current physical state.
+word length, controller or plant rounding mode, or a retune whose gains need other formats
+starts a new segment from the current physical state.
 """
 import dataclasses
 from dataclasses import dataclass, field
@@ -108,7 +108,8 @@ class History:
 
 
 class Engine:
-    def __init__(self, W: int = 18, mode: str = "nearest", tuning: Tuning = Tuning()):
+    def __init__(self, W: int = 18, mode: str = "nearest", tuning: Tuning = Tuning(),
+                 pmode: str = "nearest"):
         self.p = params.PARAMS
         A, B = plant.continuous(self.p)
         self.Ad, self.Bd = plant.discretize(A, B, self.p["Ts"])
@@ -118,8 +119,8 @@ class Engine:
             raise ValueError(f"tuning multipliers must be in {TUNE_MIN}..{TUNE_MAX}")
         self.tuning = tuning
         self.K_float = gains.design(self.Ad, self.Bd, tuning.Q(), tuning.R())
-        self.W, self.mode = W, mode
-        self.fmt = formats.choose(W, WP, mode, K=self.K_float)
+        self.W, self.mode, self.pmode = W, mode, pmode
+        self.fmt = formats.choose(W, WP, mode, pmode, K=self.K_float)
         self.consts = twin.make_consts(self.fmt, self.Ad, self.Bd, self.K_float, self.p)
         self.history = History()
         self.segments = []
@@ -143,7 +144,7 @@ class Engine:
         self._sticky = 0
 
     def reset(self):
-        """Hover at the origin, zero reference, no pending kicks; keeps W, mode and tuning."""
+        """Hover at the origin, zero reference, no pending kicks; keeps W, roundings and tuning."""
         self.tick = 0
         self.x_ref_phys = np.zeros(6)
         self._dist = {}                  # absolute tick -> [d1, d2] newtons
@@ -205,7 +206,7 @@ class Engine:
             if not t.in_range():
                 raise ValueError(f"tuning multipliers must be in {TUNE_MIN:g}..{TUNE_MAX:g}")
             K = gains.design(self.Ad, self.Bd, t.Q(), t.R())
-            f = formats.choose(self.W, WP, self.mode, K=K)
+            f = formats.choose(self.W, WP, self.mode, self.pmode, K=K)
             c = twin.make_consts(f, self.Ad, self.Bd, K, self.p)
         except Exception as e:          # dlqr failure, infeasible formats, K does not fit
             self.last_error = f"retune rejected: {e}"
@@ -221,21 +222,26 @@ class Engine:
 
     def set_word_length(self, W: int) -> bool:
         """New controller word length from the next tick (new segment). False if rejected."""
-        return self._reformat(int(W), self.mode)
+        return self._reformat(int(W), self.mode, self.pmode)
 
     def set_mode(self, mode: str) -> bool:
-        """Rounding mode "nearest" or "trunc" (new segment). False if rejected."""
-        return self._reformat(self.W, mode)
+        """Controller rounding "nearest" or "trunc" (new segment). False if rejected."""
+        return self._reformat(self.W, mode, self.pmode)
 
-    def _reformat(self, W, mode) -> bool:
+    def set_pmode(self, pmode: str) -> bool:
+        """Plant rounding "nearest" or "trunc", independent of the controller's (new segment).
+        False if rejected."""
+        return self._reformat(self.W, self.mode, pmode)
+
+    def _reformat(self, W, mode, pmode) -> bool:
         try:
-            f = formats.choose(W, WP, mode, K=self.K_float)
+            f = formats.choose(W, WP, mode, pmode, K=self.K_float)
             c = twin.make_consts(f, self.Ad, self.Bd, self.K_float, self.p)
         except ValueError as e:
             self.last_error = f"format change rejected: {e}"
             return False
         self.last_error = None
-        self.W, self.mode = W, mode
+        self.W, self.mode, self.pmode = W, mode, pmode
         self._switch(f, c)
         return True
 

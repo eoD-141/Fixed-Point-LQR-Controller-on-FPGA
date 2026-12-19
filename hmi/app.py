@@ -29,6 +29,11 @@ WINDOW_S = 10.0               # plot window
 NUDGE_M = 0.1                 # arrow keys move the target by this much
 
 
+def _modes(f) -> str:
+    """Rounding modes for messages: "nearest" when both agree, else "ctrl trunc / plant nearest"."""
+    return f.mode if f.mode == f.pmode else f"ctrl {f.mode} / plant {f.pmode}"
+
+
 class MainWindow(QMainWindow):
     def __init__(self, engine: Engine = None):
         super().__init__()
@@ -83,6 +88,7 @@ class MainWindow(QMainWindow):
         c.tuning_changed.connect(self.retune)
         c.word_length_changed.connect(self.set_word_length)
         c.mode_changed.connect(self.set_mode)
+        c.pmode_changed.connect(self.set_pmode)
         c.clear_flags_clicked.connect(self._clear_flags)
         c.export_clicked.connect(self.export)
         self.rtl_panel.run_requested.connect(self.run_rtl)
@@ -169,10 +175,13 @@ class MainWindow(QMainWindow):
     def set_mode(self, mode: str):
         self._reformat(self.engine.set_mode(mode))
 
+    def set_pmode(self, pmode: str):
+        self._reformat(self.engine.set_pmode(pmode))
+
     def _reformat(self, ok):
         e = self.engine
         self.controls.show_message(e.last_error if not ok else
-                                   f"W={e.fmt.W}, {e.fmt.mode}: new segment")
+                                   f"W={e.fmt.W}, {_modes(e.fmt)}: new segment")
         self.controls.show_formats(e.fmt, e.consts.K)
         self.redraw()
 
@@ -300,7 +309,7 @@ class MainWindow(QMainWindow):
             self.rtl_panel.show_verdict(False, f"could not check the RTL result: {e}")
             return
         self.plots.set_overlay(overlay)
-        cfg = f"W={f.W} {f.mode}, N_MAC={r['n_mac']}, MUL_LAT={r['mul_lat']}"
+        cfg = f"W={f.W} {_modes(f)}, N_MAC={r['n_mac']}, MUL_LAT={r['mul_lat']}"
         short = ""
         if win.n_ticks * TS < r["asked_s"] - TS / 2:
             short = f"; the current segment is only {win.n_ticks * TS:g} s long"
@@ -348,7 +357,7 @@ class MainWindow(QMainWindow):
         f = e.fmt
         self.status.setText(
             f"t = {e.tick * TS:.3f} s   tick {e.tick}   speed {self.speed:g}x"
-            f"{'' if self.running else ' (paused)'}   W={f.W} {f.mode}   "
+            f"{'' if self.running else ' (paused)'}   W={f.W} {_modes(f)}   "
             f"segment {len(e.segments)}   live: bit-exact twin")
 
 

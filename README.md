@@ -12,7 +12,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 
 ![HMI: the drone after a 1 m / 0.8 m step and a thrust kick, with the Verilog replay overlaid (magenta) and a 5000-of-5000-tick bit-exact check](docs/img/hmi_live.png)
 
-*The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
+*The HMI after a step to (1.0 m, 0.8 m) and a 0.2 N push at t = 3 s. Magenta dots are the Verilog replayed through cocotb; the panel at bottom right reports 5000 of 5000 ticks bit-exact against the twin (W = 18, controller and plant both round-to-nearest, N_MAC = 2, MUL_LAT = 0).*
 
 ## Highlights
 
@@ -147,7 +147,7 @@ Not covered yet: fraction-bit choices other than the range-analysis default, and
 
 - **Fly it:** click the view to set a target, push or gust the drone with thrust kicks, pause, reset.
 - **Retune it:** five log sliders scale the Bryson's-rule Q and R; `K` is recomputed with `dlqr`, and a retune that cannot work is refused with the reason.
-- **Change the arithmetic:** word length 8–24 bits and nearest/truncate rounding, with the resulting Q formats and saturation lamps (the same bits as the RTL `STATUS` register).
+- **Change the arithmetic:** word length 8–24 bits and nearest/truncate rounding, set separately for the controller and the plant, with the resulting Q formats and saturation lamps (the same bits as the RTL `STATUS` register).
 - **Check the hardware:** *Run in RTL* replays the last 1–30 s through the Verilog with cocotb and Icarus, overlays the RTL traces and compares them tick by tick with the twin.
 - **Export:** every tick to CSV, with the formats of each segment.
 
@@ -171,7 +171,7 @@ pip install -r requirements-study.txt    # word-length study plots
 python -m pytest tests sim -q -n auto
 ```
 
-The simulator is chosen with `SIM` (default `icarus`). Cocotb build directories are keyed on the generator arguments, so parallel runs do not collide.
+The simulator is chosen with `SIM` (default `icarus`). Each fixed-point setting gets its own folder: generated headers go to `sim/sim_build_lqr_gen_W<W>_WP<WP>_<mode>_<pmode>/` and cocotb build directories are keyed on the HDL parameters and headers, so settings and parallel runs never collide.
 
 **Fly the drone:**
 
@@ -192,7 +192,10 @@ Options: `--WP` (plant word length, default 32), `--mode nearest|trunc` (control
 
 ```bash
 python scripts/fxp_study.py --jobs 4 --rtl --out docs/results/fxp_study
+python scripts/fxp_study.py --jobs 4 --WP 24 32 --pmode nearest trunc --out /tmp/fxp_study   # other plant settings
 ```
+
+The study holds the plant setting fixed and sweeps the controller. `--WP` (plant word length, default 32) and `--pmode` (plant rounding, default nearest) each take one or more values; every (WP, pmode) pair is a separate sweep with its own output folder and report. The default setting writes `<out>/` and `<out>.md`; any other writes `<out>_WP<WP>_plant-<pmode>/` and `<out>_WP<WP>_plant-<pmode>.md`. W values above WP − 2 are skipped for that setting, since the plant must be at least 2 bits wider than the controller.
 
 **Build in Quartus** (Windows, Quartus Prime Lite with MAX 10 support), from a Quartus command shell:
 

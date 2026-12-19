@@ -109,6 +109,26 @@ def test_rtl_other_word_length_and_nmac(tmp_path):
 
 
 @needs_iverilog
+@pytest.mark.parametrize("mode,pmode", [("nearest", "trunc"), ("trunc", "nearest")])
+def test_rtl_separate_plant_rounding(tmp_path, mode, pmode):
+    """A segment whose plant rounds differently from the controller replays bit-exact (the
+    job header carries LQR_ROUND and LQR_PROUND separately)."""
+    e = Engine(W=14)
+    assert e.set_mode(mode) and e.set_pmode(pmode)
+    e.set_setpoint(0.8, -0.4)
+    e.kick(0.3, -0.3, 20)
+    e.step(250)
+    seg = e.segment
+    job = R.write_job(seg, tmp_path / "job")
+    vh = (job / "lqr_params.vh").read_text()
+    assert f"`define LQR_ROUND {int(mode == 'nearest')}" in vh
+    assert f"`define LQR_PROUND {int(pmode == 'nearest')}" in vh
+    v = R.compare(seg, R.run_job(job))
+    assert v.ok, v.detail
+    assert v.n == 250
+
+
+@needs_iverilog
 def test_rtl_nmac12_adder_tree(tmp_path):
     """N_MAC = 12 (registered balanced adder tree) replays bit-exact, with and without
     multiplier pipelining, over a window that holds a retune, a kick and thrust clamping."""
