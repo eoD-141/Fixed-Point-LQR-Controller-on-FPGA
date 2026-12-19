@@ -41,6 +41,7 @@ class ControlPanel(QWidget):
     tuning_changed = Signal(object)          # Tuning
     word_length_changed = Signal(int)
     mode_changed = Signal(str)
+    pmode_changed = Signal(str)
     clear_flags_clicked = Signal()
     export_clicked = Signal()
 
@@ -202,13 +203,23 @@ class ControlPanel(QWidget):
         self.mode = QComboBox()
         self.mode.addItem("Round to nearest", "nearest")
         self.mode.addItem("Truncate", "trunc")
+        self.mode.setToolTip("Rounding inside the controller (and the plant-to-controller "
+                             "conversion)")
         self.mode.currentIndexChanged.connect(lambda i: self.mode_changed.emit(self.mode.itemData(i)))
+        self.pmode = QComboBox()
+        self.pmode.addItem("Round to nearest", "nearest")
+        self.pmode.addItem("Truncate", "trunc")
+        self.pmode.setToolTip("Rounding inside the simulated plant, independent of the "
+                              "controller's")
+        self.pmode.currentIndexChanged.connect(
+            lambda i: self.pmode_changed.emit(self.pmode.itemData(i)))
         self.plant = QComboBox()
         self.plant.addItem("Linear")
         self.plant.addItem("Nonlinear (Plan 4)")
         self.plant.model().item(1).setEnabled(False)
         form.addRow("Word length", self.W)
-        form.addRow("Rounding", self.mode)
+        form.addRow("Controller rounding", self.mode)
+        form.addRow("Plant rounding", self.pmode)
         form.addRow("Plant", self.plant)
         self.fmt_label = QLabel("")
         self.fmt_label.setFont(QFont("monospace", 9))
