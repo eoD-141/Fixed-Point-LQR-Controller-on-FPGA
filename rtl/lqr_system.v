@@ -21,9 +21,10 @@
 // TICK_LATENCY = LAT_C + LAT_P + 3 (edge A -> edge that raises tick_done), with
 // LAT_C = 12/N_MAC + MUL_LAT + 2 + ((N_MAC >= 6) ? 1 : 0) and, for PLANT=0, LAT_P = 48 + MUL_LAT + 1
 // (60 for the default build). For PLANT=1, LAT_P is plant_nonlinear's worst-case LATENCY =
-// NRED + NC + 9 + 7*MUL_LAT (NRED = angle-wrap steps for the worst theta, 3 at WP=32, FP=27),
-// so TICK_LATENCY is then a worst case: a tick may finish earlier (n_w + NC + 9 + 7*MUL_LAT
-// for the actual wrap count n_w). Wait on tick_done (or use DIV >= TICK_LATENCY + 1), do not
+// NRED + NC + 15 (NRED = angle-wrap steps for the worst theta, 3 at WP=32, FP=27; the plant's
+// 4-stage multiply pipeline is fixed, so MUL_LAT does not change it: 42 by default), so
+// TICK_LATENCY is then a worst case: a tick may finish earlier (n_w + NC + 15 for the actual
+// wrap count n_w). Wait on tick_done (or use DIV >= TICK_LATENCY + 1), do not
 // count cycles.
 // The sequencer is idle again after that edge, so the next tick can be accepted one edge
 // later: ticks are at least TICK_LATENCY + 1 cycles apart. With RUN, DIV must be at least
@@ -68,7 +69,7 @@ module lqr_system #(
     localparam [63:0] NL_TWO_PI = `LQR_NL_TWO_PI;
     localparam [63:0] NL_NRED   = ((64'd1 << (WP - 1)) - NL_PI + NL_TWO_PI - 64'd1) / NL_TWO_PI;
     localparam LAT_P        = (PLANT == 0) ? 48 + MUL_LAT + 1                       // plant_linear LATENCY
-                                           : NL_NRED + `LQR_NL_NC + 9 + 7 * MUL_LAT; // plant_nonlinear (worst case)
+                                           : NL_NRED + `LQR_NL_NC + 15;             // plant_nonlinear (worst case)
     localparam TICK_LATENCY = LAT_C + LAT_P + 3;            // see header
     localparam [2*W-1:0] UHOVER = `LQR_UHOVER;
 
