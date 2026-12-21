@@ -21,7 +21,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 | **Timing** | Default build meets the 50 MHz board clock: setup slack **+1.074 ns**, **Fmax 52.84 MHz** (slow 1200 mV 85 °C), 0 unconstrained paths | [quartus_default.md](docs/results/quartus_default.md) |
 | **Area** | **5,391 / 49,760 LEs (11 %)**, 2,399 registers, **12 / 288** 9-bit multipliers (4 %), 0 memory bits | [quartus_default.md](docs/results/quartus_default.md) |
 | **Throughput** | One control tick (controller + plant update) takes **61 clock cycles = 1.22 µs**, inside a 1 ms sample period | [register_map.md](docs/register_map.md) |
-| **Design space** | **48 full Quartus compiles** over W ∈ {8, 12, 16, 18, 20, 24} × N_MAC ∈ {2, 12} × plant ∈ {linear, nonlinear} × MUL_LAT ∈ {0, 2}; every configuration that is built as recommended meets 50 MHz | [quartus_sweep.md](docs/results/quartus_sweep.md) |
+| **Design space** | **48 full Quartus compiles** over W ∈ {8, 12, 16, 18, 20, 24} × N_MAC ∈ {2, 12} × plant ∈ {linear, nonlinear} × MUL_LAT ∈ {0, 2}, plus 24 more after the nonlinear plant was pipelined; every current configuration meets 50 MHz | [quartus_sweep.md](docs/results/quartus_sweep.md) |
 | **Verification** | Closed-loop RTL **equals the Python twin on every tick** for W = 8 … 24 with both plants | [fxp_study.md](docs/results/fxp_study.md) |
 | **Word length** | Error **halves per added bit**; the loop settles from **W = 9–11** (round-to-nearest); at the default **W = 18** the worst RMS position error vs float is **5.0 × 10⁻⁵ m** | [fxp_study.md](docs/results/fxp_study.md) |
 
@@ -115,10 +115,12 @@ The 45 compiler warnings were reviewed one by one in the report; none affects fu
 | Linear plant, MUL_LAT = 2 | 12 | all met | +3.248 to +7.189 ns | 59.69 to 78.06 MHz |
 | Nonlinear plant, MUL_LAT = 0 | 12 | **all fail** | −13.138 to −10.362 ns | 30.18 to 32.94 MHz |
 | Nonlinear plant, MUL_LAT = 2 | 12 | all met | +2.954 to +5.232 ns | 58.66 to 67.71 MHz |
+| **Pipelined nonlinear plant, MUL_LAT = 0** | 12 | **all met** | +0.831 to +4.554 ns | 52.17 to 64.74 MHz |
+| **Pipelined nonlinear plant, MUL_LAT = 2** | 12 | **all met** | +3.030 to +5.099 ns | 58.93 to 67.11 MHz |
 
 What the sweep shows:
 
-- **The nonlinear plant needs pipelining.** At MUL_LAT = 0 its worst path is the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC is not on it. With MUL_LAT = 2 every nonlinear build passes. Recommended nonlinear build (W = 18, N_MAC = 2, MUL_LAT = 2): 6,769 LEs, +4.488 ns, 64.47 MHz.
+- **The nonlinear plant needed pipelining, and now has it.** In this sweep (run before the change) its worst path at MUL_LAT = 0 was the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC was not on it, and MUL_LAT = 2 fixed it (W = 18, N_MAC = 2: 6,769 LEs, +4.488 ns, 64.47 MHz). `plant_nonlinear` now runs its products through its own fixed 4-stage pipeline (operand select, multiply, round-shift, post-op + saturate), with independent products overlapped, so it no longer depends on MUL_LAT. A plant step takes n_w + NC + 15 cycles (42 at most), still bit-exact with the twin. Recompiled on 2026-12-21 (24 builds, last two rows above): **every nonlinear build now meets 50 MHz, at MUL_LAT = 0 too**, and the worst path moved out of the plant into the controller's MAC. Default nonlinear build (W = 18, N_MAC = 2, MUL_LAT = 0): 6,856 LEs, +1.884 ns, 55.20 MHz. Details: [quartus_sweep.md](docs/results/quartus_sweep.md#pipelined-nonlinear-plant-2026-12-21).
 - **Area scales with W and N_MAC.** Logic elements range from 3,039 (W = 8, N_MAC = 2, linear) to 9,745 (W = 24, N_MAC = 12, nonlinear, MUL_LAT = 2), at most 20 % of the device. Twelve MACs instead of two cost 584 to 1,662 more LEs at similar slack.
 - **Multiplier use steps at W = 20.** Above 18 bits a product spans more embedded multipliers: 12 → 22 nine-bit elements at N_MAC = 2, and 32 → 92 at N_MAC = 12.
 - **Hold is met everywhere** (worst +0.140 ns), and no configuration uses memory bits.
@@ -210,7 +212,7 @@ quartus_sh -t build.tcl
 python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1 --mul-lat 0 2
 ```
 
-Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear; use `MUL_LAT=2` with 1), `N_MAC`, `MUL_LAT`. See [quartus/README.md](quartus/README.md).
+Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear), `N_MAC`, `MUL_LAT` (controller multipliers; the nonlinear plant has its own fixed pipeline). See [quartus/README.md](quartus/README.md).
 
 ## Repository layout
 
