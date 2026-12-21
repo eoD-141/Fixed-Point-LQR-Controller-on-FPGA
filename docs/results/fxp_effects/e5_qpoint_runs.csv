@@ -1,0 +1,289 @@
+W,cls,dF,plant,scenario,status,rms_pos,rms_theta,converged,meas_sat_ticks,out_sat_ticks,err_sat_ticks,plant_sat_ticks,bounded
+12,FS,-2,linear,hover_offset,ok,0.009157566834800623,0.010558847096588832,True,0,0,0,0,True
+12,FS,-2,linear,step_xz,ok,0.00969701831585086,0.00883249839153222,True,0,0,0,0,True
+12,FS,-2,linear,kick,ok,0.00707371384714162,0.011296601728846677,True,0,0,0,0,True
+12,FS,-2,linear,large_angle,ok,0.010394039004891649,0.01006296178052619,True,0,0,0,0,True
+12,FS,-2,nonlinear,hover_offset,ok,0.010961391675834563,0.01050121799870037,True,0,0,0,0,True
+12,FS,-2,nonlinear,step_xz,ok,0.010003762619179998,0.009176226782019351,True,0,0,0,0,True
+12,FS,-2,nonlinear,kick,ok,0.013445705289008543,0.011321881961010775,True,0,0,0,0,True
+12,FS,-2,nonlinear,large_angle,ok,0.010907774808521307,0.010001882727225506,True,0,0,0,0,True
+12,FS,-1,linear,hover_offset,ok,0.004615287535808575,0.003819913414556397,True,0,0,0,0,True
+12,FS,-1,linear,step_xz,ok,0.004114981048098175,0.0030163258601061194,True,0,0,0,0,True
+12,FS,-1,linear,kick,ok,0.001924778582652211,0.004790114108635211,True,0,0,0,0,True
+12,FS,-1,linear,large_angle,ok,0.005176184439467196,0.004086461155774249,True,0,0,0,0,True
+12,FS,-1,nonlinear,hover_offset,ok,0.006584204733114095,0.004254030889356027,True,0,0,0,0,True
+12,FS,-1,nonlinear,step_xz,ok,0.004156668060875749,0.004270208518520903,True,0,0,0,0,True
+12,FS,-1,nonlinear,kick,ok,0.00708687160693383,0.005599301998299332,True,0,0,0,0,True
+12,FS,-1,nonlinear,large_angle,ok,0.005744675493219042,0.004417006630297635,True,0,0,0,0,True
+12,FS,0,linear,hover_offset,ok,0.0019008435765157314,0.0019331974494624664,True,0,0,0,0,True
+12,FS,0,linear,step_xz,ok,0.0013828048335304919,0.0015326744899867974,True,0,0,0,0,True
+12,FS,0,linear,kick,ok,0.0017593742034065767,0.0020869203351139543,True,0,0,0,0,True
+12,FS,0,linear,large_angle,ok,0.0025548509394326966,0.0016378005033966354,True,0,0,0,0,True
+12,FS,0,nonlinear,hover_offset,ok,0.003403040363399972,0.0015369126804609663,True,0,0,0,0,True
+12,FS,0,nonlinear,step_xz,ok,0.0019197105886286311,0.002070783886433127,True,0,0,0,0,True
+12,FS,0,nonlinear,kick,ok,0.003729328621889783,0.001890662603212736,True,0,0,0,0,True
+12,FS,0,nonlinear,large_angle,ok,0.003001268451835588,0.0019161509747341265,True,0,0,0,0,True
+12,FS,1,linear,hover_offset,ok,0.0011843321259632441,0.001227864842544105,True,0,0,0,0,True
+12,FS,1,linear,step_xz,ok,0.0005683320307544883,0.0008181785563080433,True,0,0,0,0,True
+12,FS,1,linear,kick,ok,0.0010233042761801493,0.0012659885768621394,True,0,0,0,0,True
+12,FS,1,linear,large_angle,ok,0.013201674946090767,0.03317578329469635,True,71,0,0,28,False
+12,FS,1,nonlinear,hover_offset,ok,0.0015505480718102903,0.0009218627671362991,True,0,0,0,0,True
+12,FS,1,nonlinear,step_xz,ok,0.0011648526903647613,0.0007772976557760211,True,0,0,0,0,True
+12,FS,1,nonlinear,kick,ok,0.0019154835288371556,0.0010815171381359683,True,0,0,0,0,True
+12,FS,1,nonlinear,large_angle,ok,0.013708857591243077,0.03403187007921931,True,72,0,0,29,False
+12,FS,2,linear,hover_offset,ok,0.0005822574125693069,0.0004232294355255437,True,0,0,0,0,True
+12,FS,2,linear,step_xz,ok,0.013481575111336852,0.03149278130448675,True,92,0,0,0,True
+12,FS,2,linear,kick,ok,0.0005031785172267891,0.0006080743119622412,True,0,0,0,0,True
+12,FS,2,linear,large_angle,ok,0.0252295661270078,0.06081704240328393,True,101,0,0,48,False
+12,FS,2,nonlinear,hover_offset,ok,0.0011295115192726628,0.0004559447142157151,True,0,0,0,0,True
+12,FS,2,nonlinear,step_xz,ok,0.011138459291155854,0.04366544619880235,True,171,0,0,0,True
+12,FS,2,nonlinear,kick,ok,0.001029759878497621,0.0006299837170295926,True,0,0,0,0,True
+12,FS,2,nonlinear,large_angle,ok,0.025152246577009266,0.061655437685270036,True,102,0,0,50,False
+12,FS,3,linear,hover_offset,ok,0.00039200471606511345,0.00033884109689516723,True,0,0,0,0,True
+12,FS,3,linear,step_xz,ok,0.011466759975319258,0.08968847804805177,True,251,0,0,21,False
+12,FS,3,linear,kick,ok,0.0007685006249970103,0.0020795679376801935,True,19,0,0,0,True
+12,FS,3,linear,large_angle,ok,0.017409628571899528,0.07727322113368637,True,193,0,0,57,False
+12,FS,3,nonlinear,hover_offset,ok,0.0011317121168835699,0.0002356410428141164,True,0,0,0,0,True
+12,FS,3,nonlinear,step_xz,ok,0.023401933840624087,0.09658196825254055,True,286,0,0,37,False
+12,FS,3,nonlinear,kick,ok,0.0014367140843574593,0.0019804693796723655,True,19,0,0,0,True
+12,FS,3,nonlinear,large_angle,ok,0.01625331014605096,0.07802224253608148,True,194,0,0,58,False
+12,FK,-2,linear,hover_offset,ok,0.0018638099701025123,0.0017677864494467868,True,0,0,0,0,True
+12,FK,-2,linear,step_xz,ok,0.0017410143367874598,0.0028563456255610814,True,0,0,0,0,True
+12,FK,-2,linear,kick,ok,0.0018809612425369682,0.002111928538781554,True,0,0,0,0,True
+12,FK,-2,linear,large_angle,ok,0.002697163799396971,0.003747915157954653,True,0,0,0,0,True
+12,FK,-2,nonlinear,hover_offset,ok,0.003408394143893796,0.001683392403768014,True,0,0,0,0,True
+12,FK,-2,nonlinear,step_xz,ok,0.0023037689113529366,0.003515298670601396,True,0,0,0,0,True
+12,FK,-2,nonlinear,kick,ok,0.003969357872044358,0.002330856509760978,True,0,0,0,0,True
+12,FK,-2,nonlinear,large_angle,ok,0.003242792352456975,0.003914997148026411,True,0,0,0,0,True
+12,FK,-1,linear,hover_offset,ok,0.0019090587590304,0.0019342473882530103,True,0,0,0,0,True
+12,FK,-1,linear,step_xz,ok,0.0014420905981987876,0.0015420070545747754,True,0,0,0,0,True
+12,FK,-1,linear,kick,ok,0.0017593742034065767,0.0020869203351139543,True,0,0,0,0,True
+12,FK,-1,linear,large_angle,ok,0.002419433299591991,0.00181366985130908,True,0,0,0,0,True
+12,FK,-1,nonlinear,hover_offset,ok,0.0035568207484859226,0.0017528112166650027,True,0,0,0,0,True
+12,FK,-1,nonlinear,step_xz,ok,0.0020160442137534666,0.0021154457910766457,True,0,0,0,0,True
+12,FK,-1,nonlinear,kick,ok,0.003729328621889783,0.001890662603212736,True,0,0,0,0,True
+12,FK,-1,nonlinear,large_angle,ok,0.003057026996043716,0.0017970366454407548,True,0,0,0,0,True
+12,FK,0,linear,hover_offset,ok,0.0019008435765157314,0.0019331974494624664,True,0,0,0,0,True
+12,FK,0,linear,step_xz,ok,0.0013828048335304919,0.0015326744899867974,True,0,0,0,0,True
+12,FK,0,linear,kick,ok,0.0017593742034065767,0.0020869203351139543,True,0,0,0,0,True
+12,FK,0,linear,large_angle,ok,0.0025548509394326966,0.0016378005033966354,True,0,0,0,0,True
+12,FK,0,nonlinear,hover_offset,ok,0.003403040363399972,0.0015369126804609663,True,0,0,0,0,True
+12,FK,0,nonlinear,step_xz,ok,0.0019197105886286311,0.002070783886433127,True,0,0,0,0,True
+12,FK,0,nonlinear,kick,ok,0.003729328621889783,0.001890662603212736,True,0,0,0,0,True
+12,FK,0,nonlinear,large_angle,ok,0.003001268451835588,0.0019161509747341265,True,0,0,0,0,True
+12,FK,1,linear,hover_offset,ok,0.0018151320495926617,0.0017940091237944324,True,0,0,0,0,True
+12,FK,1,linear,step_xz,ok,0.0012981703795450527,0.0015300425346862249,True,0,0,0,0,True
+12,FK,1,linear,kick,ok,0.0022531917270706375,0.0027429575512342933,True,0,0,0,0,True
+12,FK,1,linear,large_angle,ok,0.0023681667228827794,0.001533313681167238,True,0,0,0,0,True
+12,FK,1,nonlinear,hover_offset,ok,0.0030538106220253003,0.0016944538440133677,True,0,0,0,0,True
+12,FK,1,nonlinear,step_xz,ok,0.0019377547700756119,0.0020687795739710905,True,0,0,0,0,True
+12,FK,1,nonlinear,kick,ok,0.004048581547615536,0.0021989969733198695,True,0,0,0,0,True
+12,FK,1,nonlinear,large_angle,ok,0.0028436158211754673,0.0019003374877990299,True,0,0,0,0,True
+12,FK,2,linear,hover_offset,K does not fit,,,,,,,,
+12,FK,2,linear,step_xz,K does not fit,,,,,,,,
+12,FK,2,linear,kick,K does not fit,,,,,,,,
+12,FK,2,linear,large_angle,K does not fit,,,,,,,,
+12,FK,2,nonlinear,hover_offset,K does not fit,,,,,,,,
+12,FK,2,nonlinear,step_xz,K does not fit,,,,,,,,
+12,FK,2,nonlinear,kick,K does not fit,,,,,,,,
+12,FK,2,nonlinear,large_angle,K does not fit,,,,,,,,
+12,FK,3,linear,hover_offset,K does not fit,,,,,,,,
+12,FK,3,linear,step_xz,K does not fit,,,,,,,,
+12,FK,3,linear,kick,K does not fit,,,,,,,,
+12,FK,3,linear,large_angle,K does not fit,,,,,,,,
+12,FK,3,nonlinear,hover_offset,K does not fit,,,,,,,,
+12,FK,3,nonlinear,step_xz,K does not fit,,,,,,,,
+12,FK,3,nonlinear,kick,K does not fit,,,,,,,,
+12,FK,3,nonlinear,large_angle,K does not fit,,,,,,,,
+12,FU,-2,linear,hover_offset,ok,0.002628113975965679,0.0029811120454306837,True,0,0,0,0,True
+12,FU,-2,linear,step_xz,ok,0.0020820955039522653,0.0015369098073270793,True,0,0,0,0,True
+12,FU,-2,linear,kick,ok,0.002097793783842458,0.0028759362433881715,True,0,0,0,0,True
+12,FU,-2,linear,large_angle,ok,0.0026537549579667783,0.0025881274497534467,True,0,0,0,0,True
+12,FU,-2,nonlinear,hover_offset,ok,0.0031859016022100996,0.0029595427280524208,True,0,0,0,0,True
+12,FU,-2,nonlinear,step_xz,ok,0.0028297896501540704,0.0016156453454758879,True,0,0,0,0,True
+12,FU,-2,nonlinear,kick,ok,0.004018309225352211,0.0033480612047130614,True,0,0,0,0,True
+12,FU,-2,nonlinear,large_angle,ok,0.0033485818807396216,0.0028226592786113913,True,0,0,0,0,True
+12,FU,-1,linear,hover_offset,ok,0.0025973543878568058,0.002256390889004779,True,0,0,0,0,True
+12,FU,-1,linear,step_xz,ok,0.0014773836709805449,0.001672226627749812,True,0,0,0,0,True
+12,FU,-1,linear,kick,ok,0.0019376860755909151,0.002759632959780998,True,0,0,0,0,True
+12,FU,-1,linear,large_angle,ok,0.0027015097282753033,0.001962257298178273,True,0,0,0,0,True
+12,FU,-1,nonlinear,hover_offset,ok,0.0029730865530156756,0.0016233671000865358,True,0,0,0,0,True
+12,FU,-1,nonlinear,step_xz,ok,0.0019417772136612506,0.0015778878547599141,True,0,0,0,0,True
+12,FU,-1,nonlinear,kick,ok,0.003589398433270459,0.002033721735003415,True,0,0,0,0,True
+12,FU,-1,nonlinear,large_angle,ok,0.0027328062790045403,0.0017812967032889626,True,0,0,0,0,True
+12,FU,0,linear,hover_offset,ok,0.0019008435765157314,0.0019331974494624664,True,0,0,0,0,True
+12,FU,0,linear,step_xz,ok,0.0013828048335304919,0.0015326744899867974,True,0,0,0,0,True
+12,FU,0,linear,kick,ok,0.0017593742034065767,0.0020869203351139543,True,0,0,0,0,True
+12,FU,0,linear,large_angle,ok,0.0025548509394326966,0.0016378005033966354,True,0,0,0,0,True
+12,FU,0,nonlinear,hover_offset,ok,0.003403040363399972,0.0015369126804609663,True,0,0,0,0,True
+12,FU,0,nonlinear,step_xz,ok,0.0019197105886286311,0.002070783886433127,True,0,0,0,0,True
+12,FU,0,nonlinear,kick,ok,0.003729328621889783,0.001890662603212736,True,0,0,0,0,True
+12,FU,0,nonlinear,large_angle,ok,0.003001268451835588,0.0019161509747341265,True,0,0,0,0,True
+12,FU,1,linear,hover_offset,ok,0.002055041373301596,0.0019345969023593982,True,0,0,0,0,True
+12,FU,1,linear,step_xz,ok,0.001698244995955802,0.0013514395221754418,True,0,0,0,0,True
+12,FU,1,linear,kick,ok,0.0009272225685037087,0.0021062636995091474,True,0,0,0,0,True
+12,FU,1,linear,large_angle,ok,0.002669575347347746,0.0017150744995542413,True,0,0,0,0,True
+12,FU,1,nonlinear,hover_offset,ok,0.0026519832697253845,0.002136246468767431,True,0,0,0,0,True
+12,FU,1,nonlinear,step_xz,ok,0.001991156703961702,0.001643729676154544,True,0,0,0,0,True
+12,FU,1,nonlinear,kick,ok,0.0032057748766244417,0.0024381831032428973,True,0,0,0,0,True
+12,FU,1,nonlinear,large_angle,ok,0.0031107657458248976,0.0019263382286498294,True,0,0,0,0,True
+12,FU,2,linear,hover_offset,ok,0.0022699066762917083,0.002545092869634402,True,0,0,0,0,True
+12,FU,2,linear,step_xz,ok,0.0018704602290092465,0.0018737738149723876,True,0,43,0,0,True
+12,FU,2,linear,kick,ok,0.0010776438594474625,0.0027214550711361467,True,0,0,0,0,True
+12,FU,2,linear,large_angle,ok,0.0028001166775486505,0.0022780463706185217,True,0,1,0,0,True
+12,FU,2,nonlinear,hover_offset,ok,0.002853680479051306,0.002421951690621623,True,0,0,0,0,True
+12,FU,2,nonlinear,step_xz,ok,0.001822532255037557,0.0021573552901938925,True,0,42,0,0,True
+12,FU,2,nonlinear,kick,ok,0.00327193136306882,0.002696430253036601,True,0,0,0,0,True
+12,FU,2,nonlinear,large_angle,ok,0.0030461031543081735,0.0022731967056629095,True,0,1,0,0,True
+12,FU,3,linear,hover_offset,thrust limits do not fit,,,,,,,,
+12,FU,3,linear,step_xz,thrust limits do not fit,,,,,,,,
+12,FU,3,linear,kick,thrust limits do not fit,,,,,,,,
+12,FU,3,linear,large_angle,thrust limits do not fit,,,,,,,,
+12,FU,3,nonlinear,hover_offset,thrust limits do not fit,,,,,,,,
+12,FU,3,nonlinear,step_xz,thrust limits do not fit,,,,,,,,
+12,FU,3,nonlinear,kick,thrust limits do not fit,,,,,,,,
+12,FU,3,nonlinear,large_angle,thrust limits do not fit,,,,,,,,
+18,FS,-2,linear,hover_offset,ok,0.00010644271424157617,0.00011374978387929313,True,0,0,0,0,True
+18,FS,-2,linear,step_xz,ok,3.725562172072362e-05,5.916618433377101e-05,True,0,0,0,0,True
+18,FS,-2,linear,kick,ok,8.218024910880204e-05,0.00014062187836433855,True,0,0,0,0,True
+18,FS,-2,linear,large_angle,ok,0.00012874029515709713,9.905470473170709e-05,True,0,0,0,0,True
+18,FS,-2,nonlinear,hover_offset,ok,0.00010469278459763828,0.00011268090336693482,True,0,0,0,0,True
+18,FS,-2,nonlinear,step_xz,ok,5.8312419241896915e-05,8.446604731508687e-05,True,0,0,0,0,True
+18,FS,-2,nonlinear,kick,ok,0.00018562511063461337,0.00013892687152305987,True,0,0,0,0,True
+18,FS,-2,nonlinear,large_angle,ok,9.902591599879898e-05,9.829679683940949e-05,True,0,0,0,0,True
+18,FS,-1,linear,hover_offset,ok,3.890119913683762e-05,4.006116926153041e-05,True,0,0,0,0,True
+18,FS,-1,linear,step_xz,ok,1.1774084448100035e-05,2.287221238995263e-05,True,0,0,0,0,True
+18,FS,-1,linear,kick,ok,4.157689398457514e-05,4.779022450811236e-05,True,0,0,0,0,True
+18,FS,-1,linear,large_angle,ok,6.100425353906617e-05,3.3080964104504816e-05,True,0,0,0,0,True
+18,FS,-1,nonlinear,hover_offset,ok,4.3243659956195675e-05,4.8523506890239414e-05,True,0,0,0,0,True
+18,FS,-1,nonlinear,step_xz,ok,2.0499315147677402e-05,2.9377989416316337e-05,True,0,0,0,0,True
+18,FS,-1,nonlinear,kick,ok,0.00010854393490390819,5.1228878515127586e-05,True,0,0,0,0,True
+18,FS,-1,nonlinear,large_angle,ok,5.863749331257712e-05,3.8474462350728515e-05,True,0,0,0,0,True
+18,FS,0,linear,hover_offset,ok,1.056418057389186e-05,1.7893907732725543e-05,True,0,0,0,0,True
+18,FS,0,linear,step_xz,ok,6.193826278746504e-06,8.137342873451531e-06,True,0,0,0,0,True
+18,FS,0,linear,kick,ok,1.09444508014213e-05,2.2576511609913e-05,True,0,0,0,0,True
+18,FS,0,linear,large_angle,ok,2.8951684737799404e-05,1.8892591566735055e-05,True,0,0,0,0,True
+18,FS,0,nonlinear,hover_offset,ok,1.9257052004462025e-05,2.1594190324334916e-05,True,0,0,0,0,True
+18,FS,0,nonlinear,step_xz,ok,1.1310386286686483e-05,1.1684199961538178e-05,True,0,0,0,0,True
+18,FS,0,nonlinear,kick,ok,5.0393747319959113e-05,2.186205235866013e-05,True,0,0,0,0,True
+18,FS,0,nonlinear,large_angle,ok,2.7832818881009802e-05,1.3091173923315e-05,True,0,0,0,0,True
+18,FS,1,linear,hover_offset,ok,3.77113491130635e-06,9.213638558707767e-06,True,0,0,0,0,True
+18,FS,1,linear,step_xz,ok,4.374174953813865e-06,4.810931441572122e-06,True,0,0,0,0,True
+18,FS,1,linear,kick,ok,1.0733801095107683e-05,1.6731848300100696e-05,True,0,0,0,0,True
+18,FS,1,linear,large_angle,ok,0.013272597923939918,0.03341247010548222,True,71,0,0,28,False
+18,FS,1,nonlinear,hover_offset,ok,1.100590154661953e-05,6.354662425082089e-06,True,0,0,0,0,True
+18,FS,1,nonlinear,step_xz,ok,1.200536143715761e-05,6.899306469101962e-06,True,0,0,0,0,True
+18,FS,1,nonlinear,kick,ok,2.507067529476983e-05,6.740030197648643e-06,True,0,0,0,0,True
+18,FS,1,nonlinear,large_angle,ok,0.013658487876734635,0.03426978419625587,True,72,0,0,30,False
+18,FS,2,linear,hover_offset,ok,4.145743166604647e-06,4.113623025370317e-06,True,0,0,0,0,True
+18,FS,2,linear,step_xz,ok,0.013376397141580036,0.03193444943898504,True,92,0,0,0,True
+18,FS,2,linear,kick,ok,2.015136622340562e-06,9.260558081941018e-06,True,0,0,0,0,True
+18,FS,2,linear,large_angle,ok,0.02525422640758423,0.06094352463558061,True,101,0,0,49,False
+18,FS,2,nonlinear,hover_offset,ok,1.140092131201842e-05,3.5691034163444912e-06,True,0,0,0,0,True
+18,FS,2,nonlinear,step_xz,ok,0.011041095322999711,0.04426944434820426,True,170,0,0,0,True
+18,FS,2,nonlinear,kick,ok,1.243097336370136e-05,7.1080571238912194e-06,True,0,0,0,0,True
+18,FS,2,nonlinear,large_angle,ok,0.0251269551159383,0.06178904318249139,True,102,0,0,50,False
+18,FS,3,linear,hover_offset,ok,4.192070302202072e-06,2.400819465529781e-06,True,0,0,0,0,True
+18,FS,3,linear,step_xz,ok,0.011451214764130052,0.08986620007071286,True,250,0,0,21,False
+18,FS,3,linear,kick,ok,0.0007513829136880051,0.002038752655259264,True,20,0,0,0,True
+18,FS,3,linear,large_angle,ok,0.017366216400505806,0.0774517945317242,True,194,0,0,57,False
+18,FS,3,nonlinear,hover_offset,ok,1.1337750471920763e-05,1.9045362161894199e-06,True,0,0,0,0,True
+18,FS,3,nonlinear,step_xz,ok,0.023631923930417454,0.09675936099694085,True,287,0,0,37,False
+18,FS,3,nonlinear,kick,ok,0.0007529832798516341,0.002044389328803879,True,20,0,0,0,True
+18,FS,3,nonlinear,large_angle,ok,0.01614512224809917,0.07809140330887321,True,194,0,0,58,False
+18,FK,-2,linear,hover_offset,ok,1.112619363420551e-05,1.8919604978076986e-05,True,0,0,0,0,True
+18,FK,-2,linear,step_xz,ok,2.6032447576631076e-05,3.331852226496663e-05,True,0,0,0,0,True
+18,FK,-2,linear,kick,ok,1.109960015742201e-05,2.302470465386934e-05,True,0,0,0,0,True
+18,FK,-2,linear,large_angle,ok,3.420428848671048e-05,5.0909341216828254e-05,True,0,0,0,0,True
+18,FK,-2,nonlinear,hover_offset,ok,2.0154112488431988e-05,2.210191968215868e-05,True,0,0,0,0,True
+18,FK,-2,nonlinear,step_xz,ok,3.349740603974931e-05,4.836522635817423e-05,True,0,0,0,0,True
+18,FK,-2,nonlinear,kick,ok,5.296835209153978e-05,1.9834536577812574e-05,True,0,0,0,0,True
+18,FK,-2,nonlinear,large_angle,ok,3.401097233774204e-05,5.172874271645371e-05,True,0,0,0,0,True
+18,FK,-1,linear,hover_offset,ok,1.0998196966331504e-05,1.8613594000846655e-05,True,0,0,0,0,True
+18,FK,-1,linear,step_xz,ok,7.481973515173932e-06,8.543019757428948e-06,True,0,0,0,0,True
+18,FK,-1,linear,kick,ok,1.1299422769020155e-05,2.2602351460014017e-05,True,0,0,0,0,True
+18,FK,-1,linear,large_angle,ok,2.775766273755258e-05,1.7637871063524493e-05,True,0,0,0,0,True
+18,FK,-1,nonlinear,hover_offset,ok,1.9166127739663884e-05,2.1812109852897507e-05,True,0,0,0,0,True
+18,FK,-1,nonlinear,step_xz,ok,1.372275072207162e-05,1.1340436700148619e-05,True,0,0,0,0,True
+18,FK,-1,nonlinear,kick,ok,5.0587385960195094e-05,2.1721763714585402e-05,True,0,0,0,0,True
+18,FK,-1,nonlinear,large_angle,ok,2.763375669983515e-05,1.358624015954455e-05,True,0,0,0,0,True
+18,FK,0,linear,hover_offset,ok,1.056418057389186e-05,1.7893907732725543e-05,True,0,0,0,0,True
+18,FK,0,linear,step_xz,ok,6.193826278746504e-06,8.137342873451531e-06,True,0,0,0,0,True
+18,FK,0,linear,kick,ok,1.09444508014213e-05,2.2576511609913e-05,True,0,0,0,0,True
+18,FK,0,linear,large_angle,ok,2.8951684737799404e-05,1.8892591566735055e-05,True,0,0,0,0,True
+18,FK,0,nonlinear,hover_offset,ok,1.9257052004462025e-05,2.1594190324334916e-05,True,0,0,0,0,True
+18,FK,0,nonlinear,step_xz,ok,1.1310386286686483e-05,1.1684199961538178e-05,True,0,0,0,0,True
+18,FK,0,nonlinear,kick,ok,5.0393747319959113e-05,2.186205235866013e-05,True,0,0,0,0,True
+18,FK,0,nonlinear,large_angle,ok,2.7832818881009802e-05,1.3091173923315e-05,True,0,0,0,0,True
+18,FK,1,linear,hover_offset,ok,1.1495878147641386e-05,1.843129043237806e-05,True,0,0,0,0,True
+18,FK,1,linear,step_xz,ok,5.4929407948275935e-06,8.49057996992489e-06,True,0,0,0,0,True
+18,FK,1,linear,kick,ok,1.0921233629219047e-05,2.2739577782050557e-05,True,0,0,0,0,True
+18,FK,1,linear,large_angle,ok,2.811923096365311e-05,1.5804214133357442e-05,True,0,0,0,0,True
+18,FK,1,nonlinear,hover_offset,ok,1.8997618179081784e-05,2.159736198585197e-05,True,0,0,0,0,True
+18,FK,1,nonlinear,step_xz,ok,1.0706164776852382e-05,1.2811011376693642e-05,True,0,0,0,0,True
+18,FK,1,nonlinear,kick,ok,5.0529257567803e-05,2.1620397127118882e-05,True,0,0,0,0,True
+18,FK,1,nonlinear,large_angle,ok,2.7420073411548398e-05,1.7941991070244206e-05,True,0,0,0,0,True
+18,FK,2,linear,hover_offset,K does not fit,,,,,,,,
+18,FK,2,linear,step_xz,K does not fit,,,,,,,,
+18,FK,2,linear,kick,K does not fit,,,,,,,,
+18,FK,2,linear,large_angle,K does not fit,,,,,,,,
+18,FK,2,nonlinear,hover_offset,K does not fit,,,,,,,,
+18,FK,2,nonlinear,step_xz,K does not fit,,,,,,,,
+18,FK,2,nonlinear,kick,K does not fit,,,,,,,,
+18,FK,2,nonlinear,large_angle,K does not fit,,,,,,,,
+18,FK,3,linear,hover_offset,K does not fit,,,,,,,,
+18,FK,3,linear,step_xz,K does not fit,,,,,,,,
+18,FK,3,linear,kick,K does not fit,,,,,,,,
+18,FK,3,linear,large_angle,K does not fit,,,,,,,,
+18,FK,3,nonlinear,hover_offset,K does not fit,,,,,,,,
+18,FK,3,nonlinear,step_xz,K does not fit,,,,,,,,
+18,FK,3,nonlinear,kick,K does not fit,,,,,,,,
+18,FK,3,nonlinear,large_angle,K does not fit,,,,,,,,
+18,FU,-2,linear,hover_offset,ok,2.5514658690107524e-05,1.873419471526377e-05,True,0,0,0,0,True
+18,FU,-2,linear,step_xz,ok,1.07712025611415e-05,1.233263203640783e-05,True,0,0,0,0,True
+18,FU,-2,linear,kick,ok,8.264482713779416e-06,2.6931716005921152e-05,True,0,0,0,0,True
+18,FU,-2,linear,large_angle,ok,2.646730625403977e-05,2.0986121176175406e-05,True,0,0,0,0,True
+18,FU,-2,nonlinear,hover_offset,ok,3.215617857622687e-05,1.915748783043218e-05,True,0,0,0,0,True
+18,FU,-2,nonlinear,step_xz,ok,3.4081623857721546e-05,1.090112947506901e-05,True,0,0,0,0,True
+18,FU,-2,nonlinear,kick,ok,4.659352551182626e-05,2.915128076763519e-05,True,0,0,0,0,True
+18,FU,-2,nonlinear,large_angle,ok,4.650462213241789e-05,2.119230506144245e-05,True,0,0,0,0,True
+18,FU,-1,linear,hover_offset,ok,8.155949530539646e-06,1.987603943492189e-05,True,0,0,0,0,True
+18,FU,-1,linear,step_xz,ok,7.72141971008978e-06,1.2197888366925053e-05,True,0,0,0,0,True
+18,FU,-1,linear,kick,ok,1.391338592331216e-05,2.4957586170341505e-05,True,0,0,0,0,True
+18,FU,-1,linear,large_angle,ok,2.8934032776292664e-05,1.7263771367900968e-05,True,0,0,0,0,True
+18,FU,-1,nonlinear,hover_offset,ok,3.600280692853172e-05,1.3517003325761204e-05,True,0,0,0,0,True
+18,FU,-1,nonlinear,step_xz,ok,3.103852119382396e-05,1.2608584656847292e-05,True,0,0,0,0,True
+18,FU,-1,nonlinear,kick,ok,4.7287949658212775e-05,2.5874498584749028e-05,True,0,0,0,0,True
+18,FU,-1,nonlinear,large_angle,ok,3.0768639987698654e-05,1.4028596751954787e-05,True,0,0,0,0,True
+18,FU,0,linear,hover_offset,ok,1.056418057389186e-05,1.7893907732725543e-05,True,0,0,0,0,True
+18,FU,0,linear,step_xz,ok,6.193826278746504e-06,8.137342873451531e-06,True,0,0,0,0,True
+18,FU,0,linear,kick,ok,1.09444508014213e-05,2.2576511609913e-05,True,0,0,0,0,True
+18,FU,0,linear,large_angle,ok,2.8951684737799404e-05,1.8892591566735055e-05,True,0,0,0,0,True
+18,FU,0,nonlinear,hover_offset,ok,1.9257052004462025e-05,2.1594190324334916e-05,True,0,0,0,0,True
+18,FU,0,nonlinear,step_xz,ok,1.1310386286686483e-05,1.1684199961538178e-05,True,0,0,0,0,True
+18,FU,0,nonlinear,kick,ok,5.0393747319959113e-05,2.186205235866013e-05,True,0,0,0,0,True
+18,FU,0,nonlinear,large_angle,ok,2.7832818881009802e-05,1.3091173923315e-05,True,0,0,0,0,True
+18,FU,1,linear,hover_offset,ok,1.704856612800088e-05,2.1011693304480445e-05,True,0,0,0,0,True
+18,FU,1,linear,step_xz,ok,6.518706810069517e-06,9.901160440699873e-06,True,0,0,0,0,True
+18,FU,1,linear,kick,ok,2.4274553233563607e-05,2.576282271832744e-05,True,0,0,0,0,True
+18,FU,1,linear,large_angle,ok,2.8187679293609846e-05,1.569002298509104e-05,True,0,0,0,0,True
+18,FU,1,nonlinear,hover_offset,ok,2.552703563344592e-05,1.2360890766370196e-05,True,0,0,0,0,True
+18,FU,1,nonlinear,step_xz,ok,1.247377358851629e-05,1.2219758771971464e-05,True,0,0,0,0,True
+18,FU,1,nonlinear,kick,ok,4.814276563483212e-05,2.1296509602448023e-05,True,0,0,0,0,True
+18,FU,1,nonlinear,large_angle,ok,1.8404591650306068e-05,1.802224261939528e-05,True,0,0,0,0,True
+18,FU,2,linear,hover_offset,ok,1.5807612850097018e-05,2.2680021454159243e-05,True,0,0,0,0,True
+18,FU,2,linear,step_xz,ok,5.988658839838699e-06,8.263969593272611e-06,True,0,43,0,0,True
+18,FU,2,linear,kick,ok,2.3905547678550707e-05,2.902460773342005e-05,True,0,0,0,0,True
+18,FU,2,linear,large_angle,ok,2.833605863963891e-05,1.8701140718539458e-05,True,0,1,0,0,True
+18,FU,2,nonlinear,hover_offset,ok,1.676525061263469e-05,2.2060240901149234e-05,True,0,0,0,0,True
+18,FU,2,nonlinear,step_xz,ok,7.037111209048433e-06,1.2177605430343075e-05,True,0,42,0,0,True
+18,FU,2,nonlinear,kick,ok,4.309438360156867e-05,2.877388941202303e-05,True,0,0,0,0,True
+18,FU,2,nonlinear,large_angle,ok,1.3230379599828684e-05,1.7972649522657616e-05,True,0,1,0,0,True
+18,FU,3,linear,hover_offset,thrust limits do not fit,,,,,,,,
+18,FU,3,linear,step_xz,thrust limits do not fit,,,,,,,,
+18,FU,3,linear,kick,thrust limits do not fit,,,,,,,,
+18,FU,3,linear,large_angle,thrust limits do not fit,,,,,,,,
+18,FU,3,nonlinear,hover_offset,thrust limits do not fit,,,,,,,,
+18,FU,3,nonlinear,step_xz,thrust limits do not fit,,,,,,,,
+18,FU,3,nonlinear,kick,thrust limits do not fit,,,,,,,,
+18,FU,3,nonlinear,large_angle,thrust limits do not fit,,,,,,,,
