@@ -1,12 +1,12 @@
 {
  "meta": {
-  "date": "2026-12-21 15:33",
-  "commit": "3e8ff0d",
+  "date": "2026-12-21 16:46",
+  "commit": "5eed87d",
   "sim": "Icarus Verilog version 12.0 (stable)",
   "python": "3.13.18",
   "cocotb": "2.1.0",
   "cmd": "python scripts/verification_evidence.py --jobs 4 --pytest --hmi",
-  "wall_s": 408.8,
+  "wall_s": 421.3,
   "hmi": {
    "rc": 0,
    "lines": [
@@ -23,8 +23,8 @@
    "cmd": "python -m pytest tests sim -n 4",
    "env": {},
    "rc": 0,
-   "summary": "242 passed in 79.15s (0:01:19)",
-   "wall_s": 79.4,
+   "summary": "242 passed in 92.61s (0:01:32)",
+   "wall_s": 92.9,
    "xml": "junit_full.xml"
   },
   {
@@ -35,8 +35,8 @@
     "LQR_STUDY_MODES": "nearest,trunc"
    },
    "rc": 0,
-   "summary": "68 passed in 58.80s",
-   "wall_s": 59.0,
+   "summary": "68 passed in 63.36s (0:01:03)",
+   "wall_s": 63.6,
    "xml": "junit_rtl_sweep.xml"
   }
  ],
@@ -171,7 +171,7 @@
    "sha256": "fb74839028e32a3b3aa9da11cfb5441cec2eebc899a0f0b921e09f5312ce10de",
    "ss_theta_rms": 0.0,
    "pass": true,
-   "seconds": 4.9
+   "seconds": 5.6
   },
   {
    "name": "lin_hover_offset",
@@ -266,7 +266,7 @@
    "sha256": "7e54a581cbb93719f7e11392043fbf79ca31475dc823b2d4f9c5ba2d0d71ff40",
    "ss_theta_rms": 3.8487014020789154e-05,
    "pass": true,
-   "seconds": 12.2
+   "seconds": 14.7
   },
   {
    "name": "lin_step_x",
@@ -363,7 +363,7 @@
    "sha256": "d8b8504f61100b0580d7cfb985e68676858594524f216e89846e3313cfc5b563",
    "ss_theta_rms": 0.00021439552216838547,
    "pass": true,
-   "seconds": 15.2
+   "seconds": 12.9
   },
   {
    "name": "lin_step_z",
@@ -460,7 +460,7 @@
    "sha256": "b1716c68b3d20efa8339f0a9fced84740b87d7b6f60004df93e93423aee82163",
    "ss_theta_rms": 0.0,
    "pass": true,
-   "seconds": 11.0
+   "seconds": 10.4
   },
   {
    "name": "lin_step_xz",
@@ -557,7 +557,7 @@
    "sha256": "ee3f4524af8cafa35dac2c17dd65da208e5eab9b0c79443383e00736362d0181",
    "ss_theta_rms": 0.0002266828479534576,
    "pass": true,
-   "seconds": 12.5
+   "seconds": 11.3
   },
   {
    "name": "lin_kick",
@@ -652,7 +652,7 @@
    "sha256": "a1a78c95bcaf074b75941d219b97f93f11dcbaa89afbf5d68366aeb4c7f78fa8",
    "ss_theta_rms": 5.508828069434293e-05,
    "pass": true,
-   "seconds": 11.9
+   "seconds": 9.4
   },
   {
    "name": "lin_kick_saturating",
@@ -749,7 +749,7 @@
    "sha256": "73aa64b6cee97f889a7ccfccecdc12b3d8aa6b52b5394a2c31d2b4968aa557ea",
    "ss_theta_rms": 4.6101350470596796e-05,
    "pass": true,
-   "seconds": 10.1
+   "seconds": 9.6
   },
   {
    "name": "nl_hover",
@@ -761,7 +761,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 1000,
    "expect": "exact",
@@ -780,7 +780,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -792,8 +792,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 0,
    "flag_ticks": {},
    "rms_pos_vs_float": 2.9435025950365926e-05,
@@ -844,7 +844,7 @@
    "sha256": "3c340f76a055ac5ee6e8e07c5f7a51eca90662518e30b15b7c0fbab361dd55fb",
    "ss_theta_rms": 0.0,
    "pass": true,
-   "seconds": 5.1
+   "seconds": 4.6
   },
   {
    "name": "nl_step_x",
@@ -856,7 +856,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 4000,
    "expect": "exact",
@@ -875,7 +875,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 4000,
    "words_compared": 36000,
    "mismatches": {
@@ -887,8 +887,8 @@
    "bit_exact": true,
    "tick_count": 4000,
    "bus_checks": 16,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 12
@@ -941,7 +941,7 @@
    "sha256": "0245983adb768809321bd427ed395886b23789fc4eac89e48bdaac420822b0ab",
    "ss_theta_rms": 0.00021095602258104038,
    "pass": true,
-   "seconds": 13.2
+   "seconds": 11.9
   },
   {
    "name": "nl_step_xz",
@@ -953,7 +953,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 4000,
    "expect": "exact",
@@ -972,7 +972,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 4000,
    "words_compared": 36000,
    "mismatches": {
@@ -984,8 +984,8 @@
    "bit_exact": true,
    "tick_count": 4000,
    "bus_checks": 16,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -1038,7 +1038,7 @@
    "sha256": "e36b657ffb54aec36c0f292e28f814e4eb7ed45b9bceb7677573ca0109ac9018",
    "ss_theta_rms": 0.00010768192847635826,
    "pass": true,
-   "seconds": 10.4
+   "seconds": 11.2
   },
   {
    "name": "nl_large_angle",
@@ -1050,7 +1050,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 4000,
    "expect": "exact",
@@ -1069,7 +1069,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 4000,
    "words_compared": 36000,
    "mismatches": {
@@ -1081,8 +1081,8 @@
    "bit_exact": true,
    "tick_count": 4000,
    "bus_checks": 16,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 15
@@ -1135,7 +1135,7 @@
    "sha256": "da27678fcaa2ee3a918ac7acd832a8046586532d1a5f32af7d54e84ae3919f65",
    "ss_theta_rms": 4.647519032516613e-05,
    "pass": true,
-   "seconds": 12.6
+   "seconds": 11.2
   },
   {
    "name": "nl_freefall_kick",
@@ -1147,7 +1147,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -1166,7 +1166,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -1178,8 +1178,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 0,
    "flag_ticks": {},
    "rms_pos_vs_float": 8.527834050154743e-06,
@@ -1230,7 +1230,7 @@
    "sha256": "2aa45ebe71a21890a7a33a5c9c6a4b79884a65117661a139b36ebc0f5e199a15",
    "ss_theta_rms": 0.0,
    "pass": true,
-   "seconds": 10.0
+   "seconds": 11.1
   },
   {
    "name": "wl_lin_W8",
@@ -1327,7 +1327,7 @@
    "sha256": "2972f3601bfd0d3ed59b18bf384fa17ebee8b540d1028b945f60400288799abe",
    "ss_theta_rms": 0.0346024252803039,
    "pass": true,
-   "seconds": 9.4
+   "seconds": 9.2
   },
   {
    "name": "wl_non_W8",
@@ -1339,7 +1339,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -1358,7 +1358,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -1370,8 +1370,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 109
@@ -1424,7 +1424,7 @@
    "sha256": "4851e864156c8d81e4f53637612d745a87e9632ce704a5b14507e66844553426",
    "ss_theta_rms": 0.03442399611528692,
    "pass": true,
-   "seconds": 8.6
+   "seconds": 8.0
   },
   {
    "name": "wl_lin_W9",
@@ -1521,7 +1521,7 @@
    "sha256": "6c57869a39cb94eca009ca958ab75f4f6406b0bf4606c46f84f7a71557e8ceb4",
    "ss_theta_rms": 0.01784761734253658,
    "pass": true,
-   "seconds": 10.4
+   "seconds": 9.1
   },
   {
    "name": "wl_non_W9",
@@ -1533,7 +1533,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -1552,7 +1552,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -1564,8 +1564,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 89
@@ -1618,7 +1618,7 @@
    "sha256": "04ce0d909752dda78a28c8bea9b257785527a350aa03e91d59f2d2946d8bf78b",
    "ss_theta_rms": 0.016922144157318547,
    "pass": true,
-   "seconds": 11.5
+   "seconds": 10.8
   },
   {
    "name": "wl_lin_W10",
@@ -1715,7 +1715,7 @@
    "sha256": "e88adfa4e378bb6e8898bb98fad4178bbdd51e2df8c0bf873dcc1e921bc9ffb6",
    "ss_theta_rms": 0.009765074940387558,
    "pass": true,
-   "seconds": 12.5
+   "seconds": 10.2
   },
   {
    "name": "wl_non_W10",
@@ -1727,7 +1727,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -1746,7 +1746,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -1758,8 +1758,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 97
@@ -1812,7 +1812,7 @@
    "sha256": "2a6d95e986b7394fd465ceddd6193e9122b65a36630ad34c37ff483e96258bfb",
    "ss_theta_rms": 0.010631086772575932,
    "pass": true,
-   "seconds": 10.9
+   "seconds": 8.3
   },
   {
    "name": "wl_lin_W11",
@@ -1909,7 +1909,7 @@
    "sha256": "6e2a903846f260b9aaf3d7401475b259c013db11a1f8725e94e6eeb06906cf85",
    "ss_theta_rms": 0.006645237519756409,
    "pass": true,
-   "seconds": 10.5
+   "seconds": 9.5
   },
   {
    "name": "wl_non_W11",
@@ -1921,7 +1921,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -1940,7 +1940,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -1952,8 +1952,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -2006,7 +2006,7 @@
    "sha256": "a872323bfa112ef75cae7d5a0eaf9dceb92b75c5f610a3fe8abb85bbd41c1399",
    "ss_theta_rms": 0.0060563382604831685,
    "pass": true,
-   "seconds": 9.8
+   "seconds": 8.6
   },
   {
    "name": "wl_lin_W12",
@@ -2103,7 +2103,7 @@
    "sha256": "f5f7505bbaafbf8da4460fe017d1fd8dd7fce571f049c9091972ae3455bd4d80",
    "ss_theta_rms": 0.0034277448646569115,
    "pass": true,
-   "seconds": 8.3
+   "seconds": 9.0
   },
   {
    "name": "wl_non_W12",
@@ -2115,7 +2115,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -2134,7 +2134,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -2146,8 +2146,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -2200,7 +2200,7 @@
    "sha256": "5cefb07aa2e7b7c5069b172937a5a311ae29640ebbf772e0f3ab37122346590a",
    "ss_theta_rms": 0.002872255597624442,
    "pass": true,
-   "seconds": 8.6
+   "seconds": 8.4
   },
   {
    "name": "wl_lin_W13",
@@ -2297,7 +2297,7 @@
    "sha256": "2a20e32523e738742627abed98b04b293d498b43a1d135430619b186a262d41d",
    "ss_theta_rms": 0.003360820250596768,
    "pass": true,
-   "seconds": 7.9
+   "seconds": 10.2
   },
   {
    "name": "wl_non_W13",
@@ -2309,7 +2309,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -2328,7 +2328,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -2340,8 +2340,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -2394,7 +2394,7 @@
    "sha256": "0d323f829b37362f779e09d3ced20e47e15d4d6eb80bd0541c51e1c3c75050ee",
    "ss_theta_rms": 0.0019734101186767565,
    "pass": true,
-   "seconds": 9.1
+   "seconds": 8.9
   },
   {
    "name": "wl_lin_W14",
@@ -2491,7 +2491,7 @@
    "sha256": "ccfe152461b2dbff32fcd1ff5cb763d8f079d71a20310347026287d7cafbaddc",
    "ss_theta_rms": 0.003365432180197478,
    "pass": true,
-   "seconds": 8.1
+   "seconds": 8.8
   },
   {
    "name": "wl_non_W14",
@@ -2503,7 +2503,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -2522,7 +2522,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -2534,8 +2534,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -2588,7 +2588,7 @@
    "sha256": "9e77e6d7e1833ead6318281496a21f7911185c4602075475ad55aee2eb23bef1",
    "ss_theta_rms": 0.0016886969093641191,
    "pass": true,
-   "seconds": 8.7
+   "seconds": 10.9
   },
   {
    "name": "wl_lin_W15",
@@ -2685,7 +2685,7 @@
    "sha256": "dd465e15470691ee62e267694b571560ef7d69ab4b72a90891c59f2e9282bc77",
    "ss_theta_rms": 0.0033499411581400253,
    "pass": true,
-   "seconds": 9.3
+   "seconds": 10.7
   },
   {
    "name": "wl_non_W15",
@@ -2697,7 +2697,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -2716,7 +2716,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -2728,8 +2728,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -2782,7 +2782,7 @@
    "sha256": "595811b2e8a31b8cc4493a8cade614ee24a08c3283755a93a0b60eeef186d2ab",
    "ss_theta_rms": 0.0016532381889071566,
    "pass": true,
-   "seconds": 10.1
+   "seconds": 7.6
   },
   {
    "name": "wl_lin_W16",
@@ -2879,7 +2879,7 @@
    "sha256": "0c9fd8c6215fa0704d973f3969dcf829063846365600910d2b432f0ad268461e",
    "ss_theta_rms": 0.0033374519747537863,
    "pass": true,
-   "seconds": 9.1
+   "seconds": 8.2
   },
   {
    "name": "wl_non_W16",
@@ -2891,7 +2891,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -2910,7 +2910,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -2922,8 +2922,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -2976,7 +2976,7 @@
    "sha256": "ae467fa2663f9266fd6010131f47b6d9d84c1ca309830881d8ea9fc74b37cec9",
    "ss_theta_rms": 0.0016268916047433852,
    "pass": true,
-   "seconds": 9.6
+   "seconds": 7.6
   },
   {
    "name": "wl_lin_W17",
@@ -3073,7 +3073,7 @@
    "sha256": "a3cf03b7e850dbd833e32f3c38b1b576048f366c6175ae15b2b42be2cf1dac7e",
    "ss_theta_rms": 0.003334520538547223,
    "pass": true,
-   "seconds": 10.2
+   "seconds": 8.6
   },
   {
    "name": "wl_non_W17",
@@ -3085,7 +3085,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -3104,7 +3104,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -3116,8 +3116,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -3170,7 +3170,7 @@
    "sha256": "6a2feb5329e9e74480fbf27d6a6729676ff1f0a098f40b6030a1da9545783e0d",
    "ss_theta_rms": 0.0016277676016007135,
    "pass": true,
-   "seconds": 9.0
+   "seconds": 7.5
   },
   {
    "name": "wl_lin_W18",
@@ -3267,7 +3267,7 @@
    "sha256": "453a91cc5b82f0f212029b8287e1569f8ede483b4363b7ce5f8e3ef38ef3ab86",
    "ss_theta_rms": 0.0033354082458994477,
    "pass": true,
-   "seconds": 9.2
+   "seconds": 8.5
   },
   {
    "name": "wl_non_W18",
@@ -3279,7 +3279,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -3298,7 +3298,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -3310,8 +3310,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -3364,7 +3364,7 @@
    "sha256": "be58c658c63d8839bad1c721c65f81b9058b3f5482dffac47a68bebd83d83a1a",
    "ss_theta_rms": 0.0016242566462738395,
    "pass": true,
-   "seconds": 10.2
+   "seconds": 7.9
   },
   {
    "name": "wl_lin_W19",
@@ -3461,7 +3461,7 @@
    "sha256": "6b3b899e066af8abd1d86e020f08617090c6e3ce07ed77beab87e95c6a3e9648",
    "ss_theta_rms": 0.003333799296903938,
    "pass": true,
-   "seconds": 9.6
+   "seconds": 9.0
   },
   {
    "name": "wl_non_W19",
@@ -3473,7 +3473,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -3492,7 +3492,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -3504,8 +3504,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -3558,7 +3558,7 @@
    "sha256": "0f88ad814c20a7ab47124fce0cf4a4e8cf42a332fb99ab58f43ad1df16385279",
    "ss_theta_rms": 0.001623691278188258,
    "pass": true,
-   "seconds": 10.2
+   "seconds": 8.1
   },
   {
    "name": "wl_lin_W20",
@@ -3667,7 +3667,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -3686,7 +3686,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -3698,8 +3698,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -3752,7 +3752,7 @@
    "sha256": "b34df76826eccdffb0e42e06a88909454403c7642a9c7f2378d09d28c73eb2bb",
    "ss_theta_rms": 0.0016235456259263712,
    "pass": true,
-   "seconds": 8.7
+   "seconds": 8.0
   },
   {
    "name": "wl_lin_W21",
@@ -3849,7 +3849,7 @@
    "sha256": "530f664df35d882490a09f7f6d596ed23e02dacc31d403bebefb5d375f189f7b",
    "ss_theta_rms": 0.0033338831728576043,
    "pass": true,
-   "seconds": 8.2
+   "seconds": 9.0
   },
   {
    "name": "wl_non_W21",
@@ -3861,7 +3861,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -3880,7 +3880,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -3892,8 +3892,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -3946,7 +3946,7 @@
    "sha256": "3822f6db6099b2ec308636b99f703c5d91cceee3b87a556d6207e4b596d26272",
    "ss_theta_rms": 0.0016234320438471817,
    "pass": true,
-   "seconds": 9.5
+   "seconds": 8.3
   },
   {
    "name": "wl_lin_W22",
@@ -4043,7 +4043,7 @@
    "sha256": "c68820fe2047480f1fba97b90b3939e9961ddcca02fdb368d52a22ee71768e55",
    "ss_theta_rms": 0.003333980197661404,
    "pass": true,
-   "seconds": 8.2
+   "seconds": 9.4
   },
   {
    "name": "wl_non_W22",
@@ -4055,7 +4055,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -4074,7 +4074,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -4086,8 +4086,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -4140,7 +4140,7 @@
    "sha256": "e06ffe0c7d17ebcb53b86aee7201058423897673fcec84fa515722f7bba9cd43",
    "ss_theta_rms": 0.0016235657292671675,
    "pass": true,
-   "seconds": 8.6
+   "seconds": 9.1
   },
   {
    "name": "wl_lin_W23",
@@ -4237,7 +4237,7 @@
    "sha256": "34a5e851463df03416d42f9736a017535302637587389d821d7758f0b193a3cc",
    "ss_theta_rms": 0.0033338455309812297,
    "pass": true,
-   "seconds": 8.6
+   "seconds": 9.1
   },
   {
    "name": "wl_non_W23",
@@ -4249,7 +4249,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -4268,7 +4268,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -4280,8 +4280,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -4334,7 +4334,7 @@
    "sha256": "7b888e4a29684b0522e426dee145d166a4550b6e0759e48c2a35390b84df5234",
    "ss_theta_rms": 0.0016236223620335402,
    "pass": true,
-   "seconds": 8.9
+   "seconds": 8.4
   },
   {
    "name": "wl_lin_W24",
@@ -4431,7 +4431,7 @@
    "sha256": "20b1a28e19b6213b94009a4e7b0b3da29223e490039098684e50260529376054",
    "ss_theta_rms": 0.0033338591465978023,
    "pass": true,
-   "seconds": 8.5
+   "seconds": 8.9
   },
   {
    "name": "wl_non_W24",
@@ -4443,7 +4443,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -4462,7 +4462,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -4474,8 +4474,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 98
@@ -4528,7 +4528,7 @@
    "sha256": "28e7c1bd2c970abbb56465ea74c0a10eed63ea9c82278b6866c3321ebba186e5",
    "ss_theta_rms": 0.0016235795549004014,
    "pass": true,
-   "seconds": 9.2
+   "seconds": 8.4
   },
   {
    "name": "rnd_lin_W12_nearest_nearest",
@@ -4625,7 +4625,7 @@
    "sha256": "f5f7505bbaafbf8da4460fe017d1fd8dd7fce571f049c9091972ae3455bd4d80",
    "ss_theta_rms": 0.0034277448646569115,
    "pass": true,
-   "seconds": 8.5
+   "seconds": 8.6
   },
   {
    "name": "rnd_lin_W12_nearest_trunc",
@@ -4722,7 +4722,7 @@
    "sha256": "2d80fee05fed4259becfd2846ebfb6792e92dff04d9f284b775a5b8d980382aa",
    "ss_theta_rms": 0.00348025945469419,
    "pass": true,
-   "seconds": 8.8
+   "seconds": 8.7
   },
   {
    "name": "rnd_lin_W12_trunc_nearest",
@@ -4819,7 +4819,7 @@
    "sha256": "d450d9d935e4d7c8aeea6e249e042a54e03433cc4a26310f4a2e4ea8dad71564",
    "ss_theta_rms": 0.003718826794520434,
    "pass": true,
-   "seconds": 9.5
+   "seconds": 7.9
   },
   {
    "name": "rnd_lin_W12_trunc_trunc",
@@ -4916,7 +4916,7 @@
    "sha256": "568d30b7e52f75ef760dd5bde3354d0c0c59d70cd05a8a576538eaaf58cd0c77",
    "ss_theta_rms": 0.0036973352475467144,
    "pass": true,
-   "seconds": 10.3
+   "seconds": 10.1
   },
   {
    "name": "rnd_lin_W18_nearest_nearest",
@@ -5013,7 +5013,7 @@
    "sha256": "453a91cc5b82f0f212029b8287e1569f8ede483b4363b7ce5f8e3ef38ef3ab86",
    "ss_theta_rms": 0.0033354082458994477,
    "pass": true,
-   "seconds": 8.2
+   "seconds": 10.7
   },
   {
    "name": "rnd_lin_W18_nearest_trunc",
@@ -5110,7 +5110,7 @@
    "sha256": "a2e5d9f89c4f1047555af78468d449938ebd7b1b36c64ba54cffb3fc1208f440",
    "ss_theta_rms": 0.003335529371149707,
    "pass": true,
-   "seconds": 8.8
+   "seconds": 10.3
   },
   {
    "name": "rnd_lin_W18_trunc_nearest",
@@ -5207,7 +5207,7 @@
    "sha256": "986a03ce9ce834ac957fbfa808b93af2fe77f16b883f0f2d5bbfefd51e9c1b8f",
    "ss_theta_rms": 0.003335343706686489,
    "pass": true,
-   "seconds": 8.9
+   "seconds": 9.7
   },
   {
    "name": "rnd_lin_W18_trunc_trunc",
@@ -5304,7 +5304,7 @@
    "sha256": "eb60a6b11e3987f7a1eee8dcf74a0a8d38446007caf575fd10d808332a45a496",
    "ss_theta_rms": 0.00333407291671458,
    "pass": true,
-   "seconds": 8.9
+   "seconds": 9.1
   },
   {
    "name": "rnd_nl_W12_nearest_nearest",
@@ -5316,7 +5316,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -5335,7 +5335,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -5347,8 +5347,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -5413,7 +5413,7 @@
    "mode": "nearest",
    "pmode": "trunc",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -5432,7 +5432,7 @@
     "mode": "nearest",
     "pmode": "trunc"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -5444,8 +5444,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -5498,7 +5498,7 @@
    "sha256": "d59fc0e597e85e863297e21397e495b51dde487cfec5e9a1bdef8c02d907b4f8",
    "ss_theta_rms": 0.0029594507114241845,
    "pass": true,
-   "seconds": 9.4
+   "seconds": 8.2
   },
   {
    "name": "rnd_nl_W12_trunc_nearest",
@@ -5510,7 +5510,7 @@
    "mode": "trunc",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -5529,7 +5529,7 @@
     "mode": "trunc",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -5541,8 +5541,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -5595,7 +5595,7 @@
    "sha256": "3d2e450243cdf406c600f25c787bca2afcaf385482b9e9c120d0b478a8d06aab",
    "ss_theta_rms": 0.0015287820347513919,
    "pass": true,
-   "seconds": 9.1
+   "seconds": 9.7
   },
   {
    "name": "rnd_nl_W12_trunc_trunc",
@@ -5607,7 +5607,7 @@
    "mode": "trunc",
    "pmode": "trunc",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -5626,7 +5626,7 @@
     "mode": "trunc",
     "pmode": "trunc"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -5638,8 +5638,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 99
@@ -5692,7 +5692,7 @@
    "sha256": "81a034be931e1c20e30d663bc30ef6617d077d4422b06d2cf836f837827c5048",
    "ss_theta_rms": 0.0015642922217515686,
    "pass": true,
-   "seconds": 9.6
+   "seconds": 9.0
   },
   {
    "name": "rnd_lin_W18_WP24",
@@ -5789,7 +5789,7 @@
    "sha256": "ca4bee1d30bc1be952d6fc22c57867af0460e6eb4bc1b8cc293f8ca53219de3c",
    "ss_theta_rms": 0.0033381844352100925,
    "pass": true,
-   "seconds": 8.2
+   "seconds": 9.8
   },
   {
    "name": "rnd_lin_W18_WP28",
@@ -5886,7 +5886,7 @@
    "sha256": "1fa167ab446395064c3a03f4aad3d8dbaf0eba3b316b80f46bb3d694289ccf99",
    "ss_theta_rms": 0.0033357078326979217,
    "pass": true,
-   "seconds": 10.8
+   "seconds": 11.1
   },
   {
    "name": "arch_lin_N1_L0",
@@ -5983,7 +5983,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.6
+   "seconds": 4.4
   },
   {
    "name": "arch_lin_N1_L1",
@@ -6080,7 +6080,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 5.1
+   "seconds": 4.5
   },
   {
    "name": "arch_lin_N1_L2",
@@ -6177,7 +6177,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.4
+   "seconds": 5.3
   },
   {
    "name": "arch_nl_N1_L0",
@@ -6208,7 +6208,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 53,
+   "tick_latency_param": 59,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -6220,8 +6220,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 51,
-   "cycles_max": 51,
+   "cycles_min": 57,
+   "cycles_max": 57,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -6274,7 +6274,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.4
+   "seconds": 5.6
   },
   {
    "name": "arch_nl_N1_L2",
@@ -6305,7 +6305,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 69,
+   "tick_latency_param": 61,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -6317,8 +6317,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 67,
-   "cycles_max": 67,
+   "cycles_min": 59,
+   "cycles_max": 59,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -6371,7 +6371,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.4
+   "seconds": 4.7
   },
   {
    "name": "arch_lin_N2_L0",
@@ -6468,7 +6468,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.4
+   "seconds": 5.3
   },
   {
    "name": "arch_lin_N2_L1",
@@ -6565,7 +6565,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.8
+   "seconds": 5.1
   },
   {
    "name": "arch_lin_N2_L2",
@@ -6662,7 +6662,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.3
+   "seconds": 4.7
   },
   {
    "name": "arch_nl_N2_L0",
@@ -6693,7 +6693,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 47,
+   "tick_latency_param": 53,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -6705,8 +6705,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 45,
-   "cycles_max": 45,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -6759,7 +6759,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.3
+   "seconds": 5.8
   },
   {
    "name": "arch_nl_N2_L2",
@@ -6790,7 +6790,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 55,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -6802,8 +6802,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 53,
+   "cycles_max": 53,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -6856,7 +6856,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.1
+   "seconds": 5.1
   },
   {
    "name": "arch_lin_N3_L0",
@@ -6953,7 +6953,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 5.3
+   "seconds": 4.7
   },
   {
    "name": "arch_lin_N3_L1",
@@ -7050,7 +7050,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.3
+   "seconds": 6.2
   },
   {
    "name": "arch_lin_N3_L2",
@@ -7147,7 +7147,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 4.9
+   "seconds": 4.7
   },
   {
    "name": "arch_nl_N3_L0",
@@ -7178,7 +7178,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 45,
+   "tick_latency_param": 51,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -7190,8 +7190,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 43,
-   "cycles_max": 43,
+   "cycles_min": 49,
+   "cycles_max": 49,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -7244,7 +7244,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.1
+   "seconds": 4.7
   },
   {
    "name": "arch_nl_N3_L2",
@@ -7275,7 +7275,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 61,
+   "tick_latency_param": 53,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -7287,8 +7287,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 59,
-   "cycles_max": 59,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -7341,7 +7341,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 4.8
+   "seconds": 6.0
   },
   {
    "name": "arch_lin_N6_L0",
@@ -7438,7 +7438,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 5.8
+   "seconds": 7.9
   },
   {
    "name": "arch_lin_N6_L1",
@@ -7535,7 +7535,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 6.8
+   "seconds": 7.9
   },
   {
    "name": "arch_lin_N6_L2",
@@ -7632,7 +7632,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 8.2
+   "seconds": 7.7
   },
   {
    "name": "arch_nl_N6_L0",
@@ -7663,7 +7663,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 44,
+   "tick_latency_param": 50,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -7675,8 +7675,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 42,
-   "cycles_max": 42,
+   "cycles_min": 48,
+   "cycles_max": 48,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -7729,7 +7729,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 7.4
+   "seconds": 6.4
   },
   {
    "name": "arch_nl_N6_L2",
@@ -7760,7 +7760,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 60,
+   "tick_latency_param": 52,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -7772,8 +7772,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 58,
-   "cycles_max": 58,
+   "cycles_min": 50,
+   "cycles_max": 50,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -7826,7 +7826,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 7.3
+   "seconds": 5.7
   },
   {
    "name": "arch_lin_N12_L0",
@@ -7923,7 +7923,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 12.4
+   "seconds": 12.0
   },
   {
    "name": "arch_lin_N12_L1",
@@ -8020,7 +8020,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 11.3
+   "seconds": 12.2
   },
   {
    "name": "arch_lin_N12_L2",
@@ -8117,7 +8117,7 @@
    "sha256": "9be4239df488f6448f64155ee40dfb2288e103df45b6c6eb8d45a7aadb257f65",
    "ss_theta_rms": 0.28408251158639075,
    "pass": true,
-   "seconds": 11.8
+   "seconds": 11.9
   },
   {
    "name": "arch_nl_N12_L0",
@@ -8148,7 +8148,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 43,
+   "tick_latency_param": 49,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -8160,8 +8160,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 41,
-   "cycles_max": 41,
+   "cycles_min": 47,
+   "cycles_max": 47,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -8214,7 +8214,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 10.6
+   "seconds": 12.2
   },
   {
    "name": "arch_nl_N12_L2",
@@ -8245,7 +8245,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 59,
+   "tick_latency_param": 51,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -8257,8 +8257,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 57,
-   "cycles_max": 57,
+   "cycles_min": 49,
+   "cycles_max": 49,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 126
@@ -8311,7 +8311,7 @@
    "sha256": "01fe488e7235073b95b5085b9393dcf1930b6853cd6b494e564ddd8989316c34",
    "ss_theta_rms": 0.31585662002953424,
    "pass": true,
-   "seconds": 11.8
+   "seconds": 11.4
   },
   {
    "name": "rt_lin_setpoints",
@@ -8408,7 +8408,7 @@
    "sha256": "e092bf6696acf008335c79053e69b85ebbaf49bb42291645625e1a6c590e88cf",
    "ss_theta_rms": 0.19980008819851652,
    "pass": true,
-   "seconds": 12.0
+   "seconds": 13.2
   },
   {
    "name": "rt_lin_retune",
@@ -8505,7 +8505,7 @@
    "sha256": "215f33613f84345dc56dbada25528cdf730527d7bfe98a369517cbdd98a54f90",
    "ss_theta_rms": 0.011302227108472193,
    "pass": true,
-   "seconds": 9.0
+   "seconds": 10.4
   },
   {
    "name": "rt_lin_disturbance_train",
@@ -8602,7 +8602,7 @@
    "sha256": "42362d06a78359a150dd22b9146023e11b5c89aa045ade548475be7fa640a59d",
    "ss_theta_rms": 0.0662464509635639,
    "pass": true,
-   "seconds": 15.0
+   "seconds": 11.9
   },
   {
    "name": "rt_non_setpoints",
@@ -8614,7 +8614,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 4500,
    "expect": "exact",
@@ -8633,7 +8633,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 4500,
    "words_compared": 40500,
    "mismatches": {
@@ -8645,8 +8645,8 @@
    "bit_exact": true,
    "tick_count": 4500,
    "bus_checks": 18,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 165
@@ -8699,7 +8699,7 @@
    "sha256": "24421c1b59d942dee8af629d0ab6c5fe7279d727c2d499c966ab38c0279ecc7c",
    "ss_theta_rms": 0.20252355749635703,
    "pass": true,
-   "seconds": 14.0
+   "seconds": 11.8
   },
   {
    "name": "rt_non_retune",
@@ -8711,7 +8711,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3500,
    "expect": "exact",
@@ -8730,7 +8730,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3500,
    "words_compared": 31500,
    "mismatches": {
@@ -8742,8 +8742,8 @@
    "bit_exact": true,
    "tick_count": 3500,
    "bus_checks": 14,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 82
@@ -8796,7 +8796,7 @@
    "sha256": "fda8e62d271122575ead8872b7ebd814f41f0ad0a06dddb8c0af93546487a9f5",
    "ss_theta_rms": 0.006987700375460645,
    "pass": true,
-   "seconds": 10.6
+   "seconds": 9.4
   },
   {
    "name": "rt_non_disturbance_train",
@@ -8808,7 +8808,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 4000,
    "expect": "exact",
@@ -8827,7 +8827,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 4000,
    "words_compared": 36000,
    "mismatches": {
@@ -8839,8 +8839,8 @@
    "bit_exact": true,
    "tick_count": 4000,
    "bus_checks": 16,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 4,
    "flag_ticks": {
     "CLAMP": 89
@@ -8993,7 +8993,7 @@
    "sha256": "7a6e7854d6e3f8d4df35eff6b626e9acc93c107a4c9fb4228afd533b4d828bf6",
    "ss_theta_rms": 2.361721579792931,
    "pass": true,
-   "seconds": 7.3
+   "seconds": 6.3
   },
   {
    "name": "edge_lin_large_step",
@@ -9091,7 +9091,7 @@
    "sha256": "6561529806b33b7b4ac28bc4fed47e36cbf9287cac34e422a0767878c8dcf227",
    "ss_theta_rms": 0.01022590515655007,
    "pass": true,
-   "seconds": 9.8
+   "seconds": 11.2
   },
   {
    "name": "edge_nl_large_step",
@@ -9103,7 +9103,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 3000,
    "expect": "exact",
@@ -9122,7 +9122,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 3000,
    "words_compared": 27000,
    "mismatches": {
@@ -9134,8 +9134,8 @@
    "bit_exact": true,
    "tick_count": 3000,
    "bus_checks": 12,
-   "cycles_min": 61,
-   "cycles_max": 64,
+   "cycles_min": 51,
+   "cycles_max": 54,
    "flags_seen": 14,
    "flag_ticks": {
     "CLAMP": 2924,
@@ -9190,7 +9190,7 @@
    "sha256": "93529abbeb8f8c7e5e53b7652cbac5673f5db812f94d6afc255718d909fa37ee",
    "ss_theta_rms": 14.808383227486985,
    "pass": true,
-   "seconds": 9.9
+   "seconds": 8.8
   },
   {
    "name": "edge_nl_theta_wrap",
@@ -9202,7 +9202,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 2000,
    "expect": "exact",
@@ -9221,7 +9221,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 2000,
    "words_compared": 18000,
    "mismatches": {
@@ -9233,8 +9233,8 @@
    "bit_exact": true,
    "tick_count": 2000,
    "bus_checks": 8,
-   "cycles_min": 62,
-   "cycles_max": 62,
+   "cycles_min": 52,
+   "cycles_max": 52,
    "flags_seen": 0,
    "flag_ticks": {},
    "rms_pos_vs_float": 1.9113316784939658e-05,
@@ -9285,7 +9285,7 @@
    "sha256": "731aaa2b175ab1ca0fabc96e644268c7aa630d6af0749df1957ab9f7ce47715f",
    "ss_theta_rms": 0.0029264229188860733,
    "pass": true,
-   "seconds": 7.7
+   "seconds": 7.5
   },
   {
    "name": "edge_nl_theta_wrap_neg",
@@ -9297,7 +9297,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 2000,
    "expect": "exact",
@@ -9316,7 +9316,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 2000,
    "words_compared": 18000,
    "mismatches": {
@@ -9328,8 +9328,8 @@
    "bit_exact": true,
    "tick_count": 2000,
    "bus_checks": 8,
-   "cycles_min": 62,
-   "cycles_max": 62,
+   "cycles_min": 52,
+   "cycles_max": 52,
    "flags_seen": 0,
    "flag_ticks": {},
    "rms_pos_vs_float": 1.913670475953122e-05,
@@ -9380,7 +9380,7 @@
    "sha256": "432ab101aae40831fe2e873512431c4458dbd1cf644513415cd55938c90a82bb",
    "ss_theta_rms": 0.0029263760379870207,
    "pass": true,
-   "seconds": 6.1
+   "seconds": 6.3
   },
   {
    "name": "edge_nl_theta_far",
@@ -9392,7 +9392,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 1000,
    "expect": "exact",
@@ -9411,7 +9411,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 1000,
    "words_compared": 9000,
    "mismatches": {
@@ -9423,8 +9423,8 @@
    "bit_exact": true,
    "tick_count": 1000,
    "bus_checks": 4,
-   "cycles_min": 61,
-   "cycles_max": 62,
+   "cycles_min": 51,
+   "cycles_max": 52,
    "flags_seen": 14,
    "flag_ticks": {
     "OUT_SAT": 531,
@@ -9574,7 +9574,7 @@
    "sha256": "9e96b94a8c554b1639a33b0024c6c291716ea65f460366d63a643dec0cbc675c",
    "ss_theta_rms": 0.0371793009913282,
    "pass": true,
-   "seconds": 12.2
+   "seconds": 11.9
   },
   {
    "name": "edge_overrun",
@@ -9613,7 +9613,7 @@
    "n_cycles": 3000,
    "flags_seen": 16,
    "pass": true,
-   "seconds": 2.0
+   "seconds": 2.8
   },
   {
    "name": "edge_no_overrun",
@@ -9652,7 +9652,7 @@
    "n_cycles": 3000,
    "flags_seen": 0,
    "pass": true,
-   "seconds": 1.9
+   "seconds": 2.3
   },
   {
    "name": "neg_twin_gain_lsb",
@@ -9773,7 +9773,7 @@
    "sha256": "c074383b2187e4da6d1aac1aa0b7e49bca1f3eee77a6ef9523d59e2804d0775b",
    "ss_theta_rms": 0.36105443313461755,
    "pass": true,
-   "seconds": 3.5
+   "seconds": 3.4
   },
   {
    "name": "neg_rtl_truncates",
@@ -9891,7 +9891,7 @@
    "sha256": "fb8e9d026d05f50e3d04de2bc6c1a575cd092a90e509cdcb65f61583c11ab8a9",
    "ss_theta_rms": 0.36106457166527534,
    "pass": true,
-   "seconds": 3.5
+   "seconds": 3.9
   },
   {
    "name": "neg_twin_gravity_lsb",
@@ -9903,7 +9903,7 @@
    "mode": "nearest",
    "pmode": "nearest",
    "n_mac": 2,
-   "mul_lat": 2,
+   "mul_lat": 0,
    "div": 50000,
    "n_ticks": 500,
    "expect": "mismatch",
@@ -9924,7 +9924,7 @@
     "mode": "nearest",
     "pmode": "nearest"
    },
-   "tick_latency_param": 63,
+   "tick_latency_param": 53,
    "ticks_compared": 500,
    "words_compared": 4500,
    "mismatches": {
@@ -9955,8 +9955,8 @@
    "bit_exact": false,
    "tick_count": 500,
    "bus_checks": 2,
-   "cycles_min": 61,
-   "cycles_max": 61,
+   "cycles_min": 51,
+   "cycles_max": 51,
    "flags_seen": 0,
    "flag_ticks": {},
    "rms_pos_vs_float": 1.2376725065995022e-05,
@@ -10007,7 +10007,7 @@
    "sha256": "1fff8d0b4f32fda4a80bf82dd713fc4fa01c684316a07ca6fa23beb4cb6893c5",
    "ss_theta_rms": 0.0,
    "pass": true,
-   "seconds": 3.3
+   "seconds": 3.1
   },
   {
    "name": "neg_rtl_nmac_ok",
@@ -10104,7 +10104,7 @@
    "sha256": "c074383b2187e4da6d1aac1aa0b7e49bca1f3eee77a6ef9523d59e2804d0775b",
    "ss_theta_rms": 0.36105443313461755,
    "pass": true,
-   "seconds": 7.6
+   "seconds": 7.7
   }
  ]
 }
