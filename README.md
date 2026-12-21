@@ -118,7 +118,7 @@ The 45 compiler warnings were reviewed one by one in the report; none affects fu
 
 What the sweep shows:
 
-- **The nonlinear plant needs pipelining.** At MUL_LAT = 0 its worst path is the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC is not on it. With MUL_LAT = 2 every nonlinear build passes. Recommended nonlinear build (W = 18, N_MAC = 2, MUL_LAT = 2): 6,769 LEs, +4.488 ns, 64.47 MHz.
+- **The nonlinear plant needed pipelining, and now has it.** In this sweep (run before the change) its worst path at MUL_LAT = 0 was the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC was not on it, and MUL_LAT = 2 fixed it (W = 18, N_MAC = 2: 6,769 LEs, +4.488 ns, 64.47 MHz). `plant_nonlinear` now runs its products through its own fixed 4-stage pipeline (operand select, multiply, round-shift, post-op + saturate), with independent products overlapped, so it no longer depends on MUL_LAT. A plant step takes n_w + NC + 15 cycles (42 at most), still bit-exact with the twin. **The Quartus numbers for the pipelined plant are pending a new compile**; until then the rows above describe the old plant.
 - **Area scales with W and N_MAC.** Logic elements range from 3,039 (W = 8, N_MAC = 2, linear) to 9,745 (W = 24, N_MAC = 12, nonlinear, MUL_LAT = 2), at most 20 % of the device. Twelve MACs instead of two cost 584 to 1,662 more LEs at similar slack.
 - **Multiplier use steps at W = 20.** Above 18 bits a product spans more embedded multipliers: 12 → 22 nine-bit elements at N_MAC = 2, and 32 → 92 at N_MAC = 12.
 - **Hold is met everywhere** (worst +0.140 ns), and no configuration uses memory bits.
@@ -210,7 +210,7 @@ quartus_sh -t build.tcl
 python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1 --mul-lat 0 2
 ```
 
-Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear; use `MUL_LAT=2` with 1), `N_MAC`, `MUL_LAT`. See [quartus/README.md](quartus/README.md).
+Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear), `N_MAC`, `MUL_LAT` (controller multipliers; the nonlinear plant has its own fixed pipeline). See [quartus/README.md](quartus/README.md).
 
 ## Repository layout
 

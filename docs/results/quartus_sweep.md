@@ -4,6 +4,8 @@ Status: **run on 2026-12-11** on the project owner's Windows PC, Quartus Prime 2
 
 Parser check against real Quartus output: `W18_N2_M0_P0` (the repo defaults) reproduces the stand-alone default build in `quartus_default.md` exactly (5,391 LEs, 2,399 registers, 12 mult9, +1.074 ns), and the CSV rows for `W8_N2_M0_P1` and `W24_N12_M2_P1` were compared field by field with their `lqr_fpga.fit.summary` / `lqr_fpga.sta.summary` files. Real Quartus 25.1 summaries use the layout the fixtures assume, so no parser change was needed.
 
+> **Note (2026-12-21):** the `PLANT=1` rows below were compiled before `plant_nonlinear` got its own fixed 4-stage multiply pipeline (branch `feature/pipelined-nonlinear-plant`). They describe the old plant, whose timing depended on `MUL_LAT`. The pipelined plant no longer uses `MUL_LAT`; its Quartus results go in a separate CSV (`quartus_sweep_pipelined.csv`, see `quartus/README.md`) and a section below once compiled.
+
 ## How to run (Windows, Quartus Prime Lite with MAX 10 support)
 From the repo root, in a shell where `quartus_sh` is on PATH (a Quartus command shell), or with `--quartus-bin`:
 
@@ -28,7 +30,7 @@ For `--plant 1` use `--mul-lat 0 2`, e.g. `python scripts\quartus_sweep.py --W 1
 - **Where it fails:** for W=18, N_MAC=2, PLANT=1, MUL_LAT=0 the three worst paths run inside `plant_nonlinear`, from `dvz_r[2]` to `xn0_r[28]`, slack -11.74 ns with a 31.6 ns data delay. That is the plant's state-update multiply-round-add-saturate chain. The CORDIC is not on the worst path.
 - **Hold** is met everywhere: worst +0.140 ns (fast 0C model). No configuration uses memory bits.
 - **N_MAC=12** (adder tree) costs 584 to 1,662 more LEs and 10 to 70 more 9-bit multiplier elements than N_MAC=2, with similar slack. The multiplier count steps up at W=20 and W=24 (22 at N_MAC=2, 92 at N_MAC=12).
-- **Recommendation:** build the nonlinear plant only with `MUL_LAT=2`. The defaults (`PLANT=0`, `MUL_LAT=0`) stay as they are.
+- **Recommendation (for the old plant):** build the nonlinear plant only with `MUL_LAT=2`. The defaults (`PLANT=0`, `MUL_LAT=0`) stay as they are. Superseded by the pipelined plant once its compile confirms timing (note at the top).
 
 ## Results
 Worst setup slack is the minimum over the three corner models (it is always the slow 85C model here). Fmax and hold slack were read from each build's `lqr_fpga.sta.rpt` / `.sta.summary`; they are not in the CSV.
