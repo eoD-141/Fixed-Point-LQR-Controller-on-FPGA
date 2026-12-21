@@ -11,7 +11,7 @@ This report is the proof that each part of the design does what it claims. There
 
 ## Summary
 
-Run: 2026-12-21 15:33 UTC, commit `3e8ff0d`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
+Run: 2026-12-21 16:46 UTC, commit `5eed87d`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
 
 | Evidence | Result |
 | --- | --- |
@@ -19,9 +19,9 @@ Run: 2026-12-21 15:33 UTC, commit `3e8ff0d`, Icarus Verilog version 12.0 (stable
 | Closed-loop ticks compared RTL vs twin | **250,500** ticks, **2,254,500** words |
 | Cases expected bit-exact that were bit-exact | **99 / 99** |
 | Injected 1-LSB faults caught | **3 / 3** |
-| pytest `full` (python -m pytest tests sim -n 4) | **242 passed in 79.15s (0:01:19)** (exit 0) |
-| pytest `rtl_sweep` (python -m pytest sim/test_study_rtl.py -n 4 LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc) | **68 passed in 58.80s** (exit 0) |
-| Quartus builds meeting 50 MHz (from `docs/results/quartus_sweep.csv`, see §9) | 36 / 48; failing: nonlinear plant at MUL_LAT = 0 |
+| pytest `full` (python -m pytest tests sim -n 4) | **242 passed in 92.61s (0:01:32)** (exit 0) |
+| pytest `rtl_sweep` (python -m pytest sim/test_study_rtl.py -n 4 LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc) | **68 passed in 63.36s (0:01:03)** (exit 0) |
+| Quartus builds of the current RTL meeting 50 MHz (from `docs/results/`, see §9) | 48 / 48 |
 
 Coverage map: which evidence covers which part of the system.
 
@@ -96,15 +96,15 @@ Default build (W = 18, both roundings nearest, N_MAC = 2, MUL_LAT = 0). Each plo
 
 ## 2. Closed loop, nonlinear plant
 
-Nonlinear plant with the CORDIC sin/cos, built with MUL_LAT = 2 (the nonlinear build that met 50 MHz in the Quartus sweep, §9; §5 shows MUL_LAT = 0 gives the same numbers). The controller is the same linear LQR. The plant's tick time depends on how many angle wraps it needs, so the cycle count is a range.
+Nonlinear plant with the CORDIC sin/cos (pipelined), default build N_MAC = 2, MUL_LAT = 0 (§5 covers the other settings; §9 shows all of them meet 50 MHz). The controller is the same linear LQR. The plant's tick time depends on how many angle wraps it needs, so the cycle count is a range.
 
 | Case | What it shows | RTL vs twin | STATUS flags seen | RMS pos. err vs float (m) | Cycles/tick | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
-| `nl_hover` | Origin, zero reference: absolute thrust = hover, stays put | bit-exact (1,000 ticks) | none | 2.94e-05 | 61 | ✅ pass |
-| `nl_step_x` | 1 m step in px (tilt ~0.6 rad, brief clamp) | bit-exact (4,000 ticks) | CLAMP | 1.93e-05 | 61 | ✅ pass |
-| `nl_step_xz` | 1 m / 1 m diagonal step | bit-exact (4,000 ticks) | CLAMP | 1.13e-05 | 61 | ✅ pass |
-| `nl_large_angle` | Recover from θ0 = 1.0 rad (57°) | bit-exact (4,000 ticks) | CLAMP | 2.79e-05 | 61 | ✅ pass |
-| `nl_freefall_kick` | d = -F_max on both rotors for 20 ms (free fall), recover | bit-exact (3,000 ticks) | none | 8.53e-06 | 61 | ✅ pass |
+| `nl_hover` | Origin, zero reference: absolute thrust = hover, stays put | bit-exact (1,000 ticks) | none | 2.94e-05 | 51 | ✅ pass |
+| `nl_step_x` | 1 m step in px (tilt ~0.6 rad, brief clamp) | bit-exact (4,000 ticks) | CLAMP | 1.93e-05 | 51 | ✅ pass |
+| `nl_step_xz` | 1 m / 1 m diagonal step | bit-exact (4,000 ticks) | CLAMP | 1.13e-05 | 51 | ✅ pass |
+| `nl_large_angle` | Recover from θ0 = 1.0 rad (57°) | bit-exact (4,000 ticks) | CLAMP | 2.79e-05 | 51 | ✅ pass |
+| `nl_freefall_kick` | d = -F_max on both rotors for 20 ms (free fall), recover | bit-exact (3,000 ticks) | none | 8.53e-06 | 51 | ✅ pass |
 
 ![nl_large_angle](img/nl_large_angle.png)
 
@@ -198,28 +198,28 @@ Every combination of multiply-accumulate units (1, 2, 3, 6, 12) and multiplier p
 | `arch_lin_N1_L0` | 1 | 0 | 66 | 67 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N1_L1` | 1 | 1 | 68 | 69 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N1_L2` | 1 | 2 | 70 | 71 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N1_L0` | 1 | 0 | 53 | 51 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N1_L2` | 1 | 2 | 69 | 67 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N1_L0` | 1 | 0 | 59 | 57 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N1_L2` | 1 | 2 | 61 | 59 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N2_L0` | 2 | 0 | 60 | 61 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N2_L1` | 2 | 1 | 62 | 63 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N2_L2` | 2 | 2 | 64 | 65 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N2_L0` | 2 | 0 | 47 | 45 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N2_L2` | 2 | 2 | 63 | 61 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N2_L0` | 2 | 0 | 53 | 51 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N2_L2` | 2 | 2 | 55 | 53 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N3_L0` | 3 | 0 | 58 | 59 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N3_L1` | 3 | 1 | 60 | 61 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N3_L2` | 3 | 2 | 62 | 63 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N3_L0` | 3 | 0 | 45 | 43 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N3_L2` | 3 | 2 | 61 | 59 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N3_L0` | 3 | 0 | 51 | 49 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N3_L2` | 3 | 2 | 53 | 51 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N6_L0` | 6 | 0 | 57 | 58 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N6_L1` | 6 | 1 | 59 | 60 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N6_L2` | 6 | 2 | 61 | 62 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N6_L0` | 6 | 0 | 44 | 42 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N6_L2` | 6 | 2 | 60 | 58 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N6_L0` | 6 | 0 | 50 | 48 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N6_L2` | 6 | 2 | 52 | 50 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N12_L0` | 12 | 0 | 56 | 57 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N12_L1` | 12 | 1 | 58 | 59 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
 | `arch_lin_N12_L2` | 12 | 2 | 60 | 61 | = TICK_LATENCY + 1 ✅ | `9be4239df488f644…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N12_L0` | 12 | 0 | 43 | 41 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
-| `arch_nl_N12_L2` | 12 | 2 | 59 | 57 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N12_L0` | 12 | 0 | 49 | 47 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
+| `arch_nl_N12_L2` | 12 | 2 | 51 | 49 | ≤ TICK_LATENCY + 1 (worst case) ✅ | `01fe488e7235073b…` | bit-exact (1,000 ticks) | ✅ pass |
 
 ## 6. Run-time reconfiguration
 
@@ -230,9 +230,9 @@ New references and new gains are written to the shadow registers while the loop 
 | `rt_lin_setpoints` | linear: three setpoints written while flying | bit-exact (4,500 ticks) | CLAMP | 8.22e-06 | 61 | ✅ pass |
 | `rt_lin_retune` | linear: new gains K (Q_pos x4) + setpoint, one COMMIT | bit-exact (3,500 ticks) | CLAMP | 3.31e-06 | 61 | ✅ pass |
 | `rt_lin_disturbance_train` | linear: two opposite kicks and a setpoint | bit-exact (4,000 ticks) | CLAMP | 2.55e-06 | 61 | ✅ pass |
-| `rt_non_setpoints` | nonlinear: three setpoints written while flying | bit-exact (4,500 ticks) | CLAMP | 1.27e-05 | 61 | ✅ pass |
-| `rt_non_retune` | nonlinear: new gains K (Q_pos x4) + setpoint, one COMMIT | bit-exact (3,500 ticks) | CLAMP | 3.15e-05 | 61 | ✅ pass |
-| `rt_non_disturbance_train` | nonlinear: two opposite kicks and a setpoint | bit-exact (4,000 ticks) | CLAMP | 1.57e-05 | 61 | ✅ pass |
+| `rt_non_setpoints` | nonlinear: three setpoints written while flying | bit-exact (4,500 ticks) | CLAMP | 1.27e-05 | 51 | ✅ pass |
+| `rt_non_retune` | nonlinear: new gains K (Q_pos x4) + setpoint, one COMMIT | bit-exact (3,500 ticks) | CLAMP | 3.15e-05 | 51 | ✅ pass |
+| `rt_non_disturbance_train` | nonlinear: two opposite kicks and a setpoint | bit-exact (4,000 ticks) | CLAMP | 1.57e-05 | 51 | ✅ pass |
 
 ![rt_lin_retune](img/rt_lin_retune.png)
 
@@ -270,10 +270,10 @@ Cases built to hit each saturation path, the angle-reduction paths of the nonlin
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `edge_err_sat` | px = +8 m, reference -8 m: the 16 m error saturates the W-bit error word | bit-exact (1,500 ticks) | ERR_SAT, OUT_SAT, CLAMP, PLANT_SAT | 4.06e+00 | 61 | ✅ pass | 6.35 / 29.96 | 167.7 | no / no | 2.36e+00 |
 | `edge_lin_large_step` | 3 m step on the linear plant: ω leaves the ±16 rad/s plant range, the plant saturates (flagged) | bit-exact (3,000 ticks) | CLAMP, PLANT_SAT | 2.37e-02 | 61 | ✅ pass | 1.83 / 1.91 | 27.2 | yes / yes | 1.02e-02 |
-| `edge_nl_large_step` | 3 m step on the nonlinear plant: far outside the range the formats were sized for; θ passes π/2 and π (fold and wrap paths) | bit-exact (3,000 ticks) | OUT_SAT, CLAMP, PLANT_SAT | 1.06e+01 | 61–64 | ✅ pass | 16.00 / 32.84 | 27.1 | no / no | 1.48e+01 |
-| `edge_nl_theta_wrap` | θ0 = 2π + 0.3 rad, reference θ = 2π: the plant wraps the angle by -2π before the CORDIC; must fly like a 0.3 rad recovery | bit-exact (2,000 ticks) | none | 1.91e-05 | 62 | ✅ pass | 6.58 / 6.58 | 3.8 | yes / yes | 2.93e-03 |
-| `edge_nl_theta_wrap_neg` | θ0 = -2π - 0.3 rad, reference θ = -2π: wrap by +2π | bit-exact (2,000 ticks) | none | 1.91e-05 | 62 | ✅ pass | 6.58 / 6.58 | 3.8 | yes / yes | 2.93e-03 |
-| `edge_nl_theta_far` | θ0 = 6.0 rad, reference 0: the LQR drives ω past the ±16 rad/s range of the plant format, so the plant saturates (flagged) | bit-exact (1,000 ticks) | OUT_SAT, CLAMP, PLANT_SAT | 2.15e+00 | 61–62 | ✅ pass | 6.00 / 6.00 | 50.2 | no / no | 2.46e+00 |
+| `edge_nl_large_step` | 3 m step on the nonlinear plant: far outside the range the formats were sized for; θ passes π/2 and π (fold and wrap paths) | bit-exact (3,000 ticks) | OUT_SAT, CLAMP, PLANT_SAT | 1.06e+01 | 51–54 | ✅ pass | 16.00 / 32.84 | 27.1 | no / no | 1.48e+01 |
+| `edge_nl_theta_wrap` | θ0 = 2π + 0.3 rad, reference θ = 2π: the plant wraps the angle by -2π before the CORDIC; must fly like a 0.3 rad recovery | bit-exact (2,000 ticks) | none | 1.91e-05 | 52 | ✅ pass | 6.58 / 6.58 | 3.8 | yes / yes | 2.93e-03 |
+| `edge_nl_theta_wrap_neg` | θ0 = -2π - 0.3 rad, reference θ = -2π: wrap by +2π | bit-exact (2,000 ticks) | none | 1.91e-05 | 52 | ✅ pass | 6.58 / 6.58 | 3.8 | yes / yes | 2.93e-03 |
+| `edge_nl_theta_far` | θ0 = 6.0 rad, reference 0: the LQR drives ω past the ±16 rad/s range of the plant format, so the plant saturates (flagged) | bit-exact (1,000 ticks) | OUT_SAT, CLAMP, PLANT_SAT | 2.15e+00 | 51–52 | ✅ pass | 6.00 / 6.00 | 50.2 | no / no | 2.46e+00 |
 | `edge_W8_limit_cycle` | W = 8 hover_offset: bounded, but a quantization limit cycle instead of settling | bit-exact (4,000 ticks) | none | 4.39e-02 | 61 | ✅ pass | 0.11 / 0.10 | 0.4 | no / yes | 3.72e-02 |
 
 *Settled* uses the word-length study's criterion: within 2 cm and 0.02 rad of the final reference at the last tick. ω is the state the plant format (±16 at WP = 32, FP = 27) limits first.
@@ -332,7 +332,7 @@ A comparison that never fails proves nothing. Each case below changes one thing 
 
 ## 9. Timing and area (Quartus)
 
-Quartus does not run in this environment; these numbers are parsed from the reports committed in `docs/results/` (Quartus Prime 25.1std.0 Lite on the owner's PC). **Pending refresh:** a separate change pipelines the nonlinear plant itself; the nonlinear rows below predate it and will be replaced once that design is recompiled in Quartus.
+Quartus does not run in this environment; these numbers are parsed from the reports committed in `docs/results/` (Quartus Prime 25.1std.0 Lite on the owner's PC). Linear rows: `quartus_sweep.csv`. Nonlinear rows: `quartus_sweep_pipelined.csv`, the sweep of the pipelined `plant_nonlinear` that is in this RTL (Fmax there is 1000 / (20 − slack), as `quartus_sweep.md` documents). The older nonlinear rows, compiled before the plant was pipelined, are listed last for comparison only.
 
 ![quartus slack](img/quartus_slack.png)
 
@@ -340,8 +340,10 @@ Quartus does not run in this environment; these numbers are parsed from the repo
 | --- | --- | --- | --- | --- | --- | --- |
 | linear | 0 | 12 | 12 | +0.631 to +1.296 | 51.63 to 53.46 | 3,039 to 8,404 |
 | linear | 2 | 12 | 12 | +3.248 to +7.189 | 59.69 to 78.06 | 3,104 to 8,469 |
-| nonlinear | 0 | 12 | 0 | -13.138 to -10.362 | 30.18 to 32.94 | 4,426 to 9,704 |
-| nonlinear | 2 | 12 | 12 | +2.954 to +5.232 | 58.66 to 67.71 | 4,455 to 9,745 |
+| nonlinear (pipelined, current) | 0 | 12 | 12 | +0.831 to +4.554 | 52.17 to 64.74 | 4,568 to 9,676 |
+| nonlinear (pipelined, current) | 2 | 12 | 12 | +3.030 to +5.099 | 58.93 to 67.11 | 4,616 to 9,809 |
+| nonlinear, before pipelining (superseded) | 0 | 12 | 0 | -13.138 to -10.362 | 30.18 to 32.94 | 4,426 to 9,704 |
+| nonlinear, before pipelining (superseded) | 2 | 12 | 12 | +2.954 to +5.232 | 58.66 to 67.71 | 4,455 to 9,745 |
 
 Default build details (W = 18, N_MAC = 2, MUL_LAT = 0, linear): [quartus_default.md](../results/quartus_default.md); all 48 builds: [quartus_sweep.md](../results/quartus_sweep.md).
 
@@ -381,7 +383,7 @@ Gains unchanged after refusal: True
 
 ### `python -m pytest tests sim -n 4`
 
-Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit XML: [junit_full.xml](junit_full.xml).
+Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit XML: [junit_full.xml](junit_full.xml).
 
 | File | Part | Passed | Failed | Skipped |
 | --- | --- | --- | --- | --- |
@@ -437,28 +439,28 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 
 - ✅ `test_lqr_core_runner[1-18-0]`
 - ✅ `test_lqr_core_runner[1-18-2]`
-- ✅ `test_lqr_core_runner[2-18-0]`
-- ✅ `test_lqr_core_runner[6-18-2]`
-- ✅ `test_lqr_core_runner[2-8-0]`
-- ✅ `test_lqr_core_runner[2-18-2]`
-- ✅ `test_lqr_core_runner[2-24-0]`
 - ✅ `test_lqr_core_runner[12-18-0]`
-- ✅ `test_lqr_core_runner[6-8-0]`
-- ✅ `test_lqr_core_runner[3-18-0]`
+- ✅ `test_lqr_core_runner[2-24-0]`
+- ✅ `test_lqr_core_runner[2-18-0]`
 - ✅ `test_lqr_core_runner[3-8-0]`
+- ✅ `test_lqr_core_runner[2-18-2]`
 - ✅ `test_lqr_core_runner[6-24-0]`
-- ✅ `test_lqr_core_runner[3-18-2]`
 - ✅ `test_lqr_core_runner[12-18-2]`
 - ✅ `test_lqr_core_runner[3-24-0]`
+- ✅ `test_lqr_core_runner[3-18-0]`
 - ✅ `test_lqr_core_runner[12-8-0]`
-- ✅ `test_lqr_core_runner[6-18-0]`
-- ✅ `test_lqr_core_runner[3-18-1]`
+- ✅ `test_lqr_core_runner[6-8-0]`
+- ✅ `test_lqr_core_runner[3-18-2]`
 - ✅ `test_lqr_core_runner[1-8-0]`
-- ✅ `test_lqr_core_trunc_runner`
-- ✅ `test_lqr_core_runner[1-24-1]`
 - ✅ `test_lqr_core_runner[12-24-0]`
+- ✅ `test_lqr_core_runner[6-18-0]`
+- ✅ `test_lqr_core_runner[1-24-1]`
 - ✅ `test_lqr_core_runner[1-24-0]`
 - ✅ `test_lqr_core_runner[6-24-2]`
+- ✅ `test_lqr_core_runner[2-8-0]`
+- ✅ `test_lqr_core_runner[6-18-2]`
+- ✅ `test_lqr_core_runner[3-18-1]`
+- ✅ `test_lqr_core_trunc_runner`
 
 </details>
 
@@ -466,13 +468,13 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 
 - ✅ `test_scenarios_fit_and_clamp[12]`
 - ✅ `test_scenarios_fit_and_clamp[18]`
+- ✅ `test_scenarios_fit_and_clamp[24]`
 - ✅ `test_tick_rate[100]`
+- ✅ `test_lqr_system_runner`
 - ✅ `test_scenario_bit_exact_formats[24-6-1]`
 - ✅ `test_tick_rate[40]`
 - ✅ `test_system_mixed_rounding[rnd0]`
 - ✅ `test_system_nmac12`
-- ✅ `test_scenarios_fit_and_clamp[24]`
-- ✅ `test_lqr_system_runner`
 - ✅ `test_system_mixed_rounding[rnd1]`
 - ✅ `test_scenario_bit_exact_formats[12-1-0]`
 - ✅ `test_scenario_bit_exact_formats[18-2-2]`
@@ -482,40 +484,40 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 <details><summary><code>sim/test_lqr_system_nl.py</code>: 4 tests</summary>
 
 - ✅ `test_system_nonlinear_nmac12_mul2`
+- ✅ `test_system_nonlinear_rounding[rnd0]`
 - ✅ `test_system_nonlinear`
 - ✅ `test_system_nonlinear_rounding[rnd1]`
-- ✅ `test_system_nonlinear_rounding[rnd0]`
 
 </details>
 
 <details><summary><code>sim/test_plant_linear.py</code>: 6 tests</summary>
 
 - ✅ `test_plant_linear_runner[18-0-1]`
-- ✅ `test_plant_linear_runner[8-0-1]`
 - ✅ `test_plant_linear_runner[18-1-1]`
-- ✅ `test_plant_linear_runner[24-0-1]`
+- ✅ `test_plant_linear_runner[8-0-1]`
 - ✅ `test_plant_linear_runner[24-2-1]`
+- ✅ `test_plant_linear_runner[24-0-1]`
 - ✅ `test_plant_linear_runner[18-0-0]`
 
 </details>
 
 <details><summary><code>sim/test_plant_nonlinear.py</code>: 7 tests</summary>
 
-- ✅ `test_plant_nonlinear_runner[18-32-0-0]`
-- ✅ `test_plant_nonlinear_runner[18-32-2-1]`
 - ✅ `test_plant_nonlinear_runner[18-32-0-1]`
+- ✅ `test_plant_nonlinear_runner[18-32-2-1]`
 - ✅ `test_plant_nonlinear_runner[18-32-2-0]`
-- ✅ `test_plant_nonlinear_runner[18-24-0-1]`
+- ✅ `test_plant_nonlinear_runner[18-32-0-0]`
 - ✅ `test_plant_nonlinear_runner[8-32-1-1]`
 - ✅ `test_plant_nonlinear_runner[24-32-0-1]`
+- ✅ `test_plant_nonlinear_runner[18-24-0-1]`
 
 </details>
 
 <details><summary><code>sim/test_study_rtl.py</code>: 4 tests</summary>
 
 - ✅ `test_study_rtl[8-0-nearest]`
-- ✅ `test_study_rtl[24-0-nearest]`
 - ✅ `test_study_rtl[8-1-nearest]`
+- ✅ `test_study_rtl[24-0-nearest]`
 - ✅ `test_study_rtl[24-1-nearest]`
 
 </details>
@@ -540,23 +542,23 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 
 - ✅ `test_retuned_dlqr_gains_fit[1-0.01-24]`
 - ✅ `test_choose_default_unchanged`
-- ✅ `test_choose_with_large_K`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-8]`
-- ✅ `test_choose_with_small_K`
+- ✅ `test_choose_with_large_K`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-12]`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-18]`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-24]`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-8]`
+- ✅ `test_choose_with_small_K`
 - ✅ `test_range_maxima_cached`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-12]`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-18]`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-8]`
 - ✅ `test_infeasible_K_rejected[K0-finite]`
 - ✅ `test_infeasible_K_rejected[K1-2x6]`
 - ✅ `test_infeasible_K_rejected[K2-2x6]`
 - ✅ `test_infeasible_K_rejected[K3-unstable]`
+- ✅ `test_K_diverging_under_clamp`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-12]`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-18]`
 - ✅ `test_retuned_dlqr_gains_fit[100-1-24]`
 - ✅ `test_retuned_dlqr_gains_fit[1-0.01-8]`
-- ✅ `test_K_diverging_under_clamp`
 - ✅ `test_K_too_large_for_word_length`
 - ✅ `test_retuned_dlqr_gains_fit[1-0.01-12]`
 - ✅ `test_retuned_dlqr_gains_fit[1-0.01-18]`
@@ -570,12 +572,12 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 - ✅ `test_kick_saturates_to_thrust_format`
 - ✅ `test_setpoint_clamped`
 - ✅ `test_retune_same_formats_logs_K_event`
-- ✅ `test_retune_changes_formats_starts_segment`
 - ✅ `test_hover_stays_at_origin`
+- ✅ `test_retune_changes_formats_starts_segment`
 - ✅ `test_retune_diverging_under_clamp_rejected`
 - ✅ `test_matches_run_loop`
-- ✅ `test_float_reference_close`
 - ✅ `test_retune_rejected`
+- ✅ `test_float_reference_close`
 - ✅ `test_word_length_change_keeps_state`
 - ✅ `test_mode_change_starts_segment`
 - ✅ `test_plant_rounding_independent_of_controller`
@@ -768,7 +770,7 @@ Result: **242 passed in 79.15s (0:01:19)**, exit code 0, 79.4 s wall time. JUnit
 
 ### `LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc python -m pytest sim/test_study_rtl.py -n 4`
 
-Result: **68 passed in 58.80s**, exit code 0, 59.0 s wall time. JUnit XML: [junit_rtl_sweep.xml](junit_rtl_sweep.xml).
+Result: **68 passed in 63.36s (0:01:03)**, exit code 0, 63.6 s wall time. JUnit XML: [junit_rtl_sweep.xml](junit_rtl_sweep.xml).
 
 | File | Part | Passed | Failed | Skipped |
 | --- | --- | --- | --- | --- |
@@ -777,73 +779,73 @@ Result: **68 passed in 58.80s**, exit code 0, 59.0 s wall time. JUnit XML: [juni
 <details><summary><code>sim/test_study_rtl.py</code>: 68 tests</summary>
 
 - ✅ `test_study_rtl[8-0-nearest]`
-- ✅ `test_study_rtl[10-0-nearest]`
 - ✅ `test_study_rtl[11-0-nearest]`
 - ✅ `test_study_rtl[9-0-nearest]`
-- ✅ `test_study_rtl[10-0-trunc]`
-- ✅ `test_study_rtl[9-0-trunc]`
+- ✅ `test_study_rtl[10-0-nearest]`
 - ✅ `test_study_rtl[8-0-trunc]`
 - ✅ `test_study_rtl[11-0-trunc]`
-- ✅ `test_study_rtl[9-1-nearest]`
-- ✅ `test_study_rtl[10-1-nearest]`
+- ✅ `test_study_rtl[10-0-trunc]`
+- ✅ `test_study_rtl[9-0-trunc]`
 - ✅ `test_study_rtl[8-1-nearest]`
+- ✅ `test_study_rtl[10-1-nearest]`
 - ✅ `test_study_rtl[11-1-nearest]`
-- ✅ `test_study_rtl[9-1-trunc]`
-- ✅ `test_study_rtl[11-1-trunc]`
+- ✅ `test_study_rtl[9-1-nearest]`
 - ✅ `test_study_rtl[8-1-trunc]`
 - ✅ `test_study_rtl[10-1-trunc]`
+- ✅ `test_study_rtl[11-1-trunc]`
+- ✅ `test_study_rtl[9-1-trunc]`
 - ✅ `test_study_rtl[12-0-nearest]`
 - ✅ `test_study_rtl[13-0-trunc]`
 - ✅ `test_study_rtl[14-0-trunc]`
 - ✅ `test_study_rtl[15-0-trunc]`
-- ✅ `test_study_rtl[13-1-nearest]`
 - ✅ `test_study_rtl[12-0-trunc]`
+- ✅ `test_study_rtl[13-1-nearest]`
 - ✅ `test_study_rtl[14-1-nearest]`
 - ✅ `test_study_rtl[15-1-nearest]`
-- ✅ `test_study_rtl[13-1-trunc]`
-- ✅ `test_study_rtl[15-1-trunc]`
 - ✅ `test_study_rtl[12-1-nearest]`
 - ✅ `test_study_rtl[14-1-trunc]`
-- ✅ `test_study_rtl[14-0-nearest]`
+- ✅ `test_study_rtl[13-1-trunc]`
+- ✅ `test_study_rtl[15-1-trunc]`
 - ✅ `test_study_rtl[12-1-trunc]`
-- ✅ `test_study_rtl[16-0-nearest]`
 - ✅ `test_study_rtl[15-0-nearest]`
-- ✅ `test_study_rtl[16-0-trunc]`
+- ✅ `test_study_rtl[14-0-nearest]`
+- ✅ `test_study_rtl[16-0-nearest]`
 - ✅ `test_study_rtl[13-0-nearest]`
-- ✅ `test_study_rtl[16-1-trunc]`
+- ✅ `test_study_rtl[16-0-trunc]`
 - ✅ `test_study_rtl[17-1-nearest]`
+- ✅ `test_study_rtl[16-1-trunc]`
+- ✅ `test_study_rtl[18-0-nearest]`
 - ✅ `test_study_rtl[16-1-nearest]`
 - ✅ `test_study_rtl[17-0-nearest]`
-- ✅ `test_study_rtl[18-0-nearest]`
 - ✅ `test_study_rtl[17-1-trunc]`
+- ✅ `test_study_rtl[18-0-trunc]`
 - ✅ `test_study_rtl[18-1-nearest]`
 - ✅ `test_study_rtl[17-0-trunc]`
-- ✅ `test_study_rtl[18-0-trunc]`
 - ✅ `test_study_rtl[19-0-nearest]`
-- ✅ `test_study_rtl[18-1-trunc]`
-- ✅ `test_study_rtl[19-1-trunc]`
 - ✅ `test_study_rtl[19-1-nearest]`
+- ✅ `test_study_rtl[18-1-trunc]`
 - ✅ `test_study_rtl[19-0-trunc]`
-- ✅ `test_study_rtl[20-0-nearest]`
+- ✅ `test_study_rtl[19-1-trunc]`
 - ✅ `test_study_rtl[20-0-trunc]`
+- ✅ `test_study_rtl[20-0-nearest]`
 - ✅ `test_study_rtl[20-1-trunc]`
 - ✅ `test_study_rtl[20-1-nearest]`
 - ✅ `test_study_rtl[21-0-nearest]`
 - ✅ `test_study_rtl[21-0-trunc]`
 - ✅ `test_study_rtl[21-1-nearest]`
 - ✅ `test_study_rtl[21-1-trunc]`
-- ✅ `test_study_rtl[22-0-trunc]`
 - ✅ `test_study_rtl[22-0-nearest]`
+- ✅ `test_study_rtl[23-0-nearest]`
+- ✅ `test_study_rtl[22-0-trunc]`
 - ✅ `test_study_rtl[22-1-nearest]`
 - ✅ `test_study_rtl[22-1-trunc]`
-- ✅ `test_study_rtl[23-0-nearest]`
-- ✅ `test_study_rtl[23-0-trunc]`
 - ✅ `test_study_rtl[23-1-nearest]`
-- ✅ `test_study_rtl[23-1-trunc]`
+- ✅ `test_study_rtl[23-0-trunc]`
 - ✅ `test_study_rtl[24-0-nearest]`
+- ✅ `test_study_rtl[23-1-trunc]`
+- ✅ `test_study_rtl[24-1-trunc]`
 - ✅ `test_study_rtl[24-0-trunc]`
 - ✅ `test_study_rtl[24-1-nearest]`
-- ✅ `test_study_rtl[24-1-trunc]`
 
 </details>
 
