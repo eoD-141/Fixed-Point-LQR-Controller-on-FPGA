@@ -53,7 +53,7 @@ for _p in (str(ROOT), str(SIM)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from model import formats, gains, gen_params, nonlinear, plant, twin, twin_nl  # noqa: E402
+from model import formats, gains, gen_params, nonlinear, twin, twin_nl  # noqa: E402
 from model.fixed import quantize  # noqa: E402
 from model.params import PARAMS, Q_DEFAULT, R_DEFAULT  # noqa: E402
 
@@ -186,11 +186,11 @@ def all_cases(quick=False):
         case("edge_err_sat", g, "px = +8 m, reference -8 m: the 16 m error saturates the "
              "W-bit error word", x0=[8, 0, 0, 0, 0, 0], x_ref=[-8, 0, 0, 0, 0, 0],
              n_ticks=T(1500), plot=True, expect_flags=1 | 4),
-        case("edge_lin_large_step", g, "3 m step on the linear plant: ω leaves the ±16 plant "
-             "range, the plant saturates", x_ref=[3, 0, 0, 0, 0, 0], n_ticks=T(3000),
+        case("edge_lin_large_step", g, "3 m step on the linear plant: ω leaves the ±16 rad/s "
+             "plant range, the plant saturates (flagged)", x_ref=[3, 0, 0, 0, 0, 0], n_ticks=T(3000),
              plot=True, expect_flags=4 | 8),
-        case("edge_nl_large_step", g, "3 m step on the nonlinear plant: θ passes π/2 (CORDIC "
-             "fold path); the float LQR also loses the drone", plant="nonlinear", mul_lat=2,
+        case("edge_nl_large_step", g, "3 m step on the nonlinear plant: far outside the "
+             "range the formats were sized for; θ passes π/2 and π (fold and wrap paths)", plant="nonlinear", mul_lat=2,
              x_ref=[3, 0, 0, 0, 0, 0], n_ticks=T(3000), plot=True, expect_flags=4),
         case("edge_nl_theta_wrap", g, "θ0 = 2π + 0.3 rad, reference θ = 2π: the plant wraps "
              "the angle by -2π before the CORDIC; must fly like a 0.3 rad recovery",
@@ -199,8 +199,8 @@ def all_cases(quick=False):
         case("edge_nl_theta_wrap_neg", g, "θ0 = -2π - 0.3 rad, reference θ = -2π: wrap by +2π",
              plant="nonlinear", mul_lat=2, x0=[0, 0, -2 * math.pi - 0.3, 0, 0, 0],
              x_ref=[0, 0, -2 * math.pi, 0, 0, 0], n_ticks=T(2000), plot=True),
-        case("edge_nl_theta_far", g, "θ0 = 6.0 rad, reference 0: the LQR commands ω beyond "
-             "the plant's ±16 rad/s format, so the plant saturates (flagged)",
+        case("edge_nl_theta_far", g, "θ0 = 6.0 rad, reference 0: the LQR drives ω past the "
+             "±16 rad/s range of the plant format, so the plant saturates (flagged)",
              plant="nonlinear", mul_lat=2, x0=[0, 0, 6.0, 0, 0, 0], n_ticks=T(1000),
              plot=True, expect_flags=4 | 8),
         case("edge_W8_limit_cycle", g, "W = 8 hover_offset: bounded, but a quantization limit "
@@ -409,12 +409,24 @@ def run_case(c, work, img):
         float_bad = not np.all(np.isfinite(xf)) or float(np.abs(xf).max()) > 50
     exact = all(v == 0 for v in mism.values())
     cyc = rtl["cycles"]
+    xr_end = np.array(c["x_ref"], float)
+    for k in sorted(c["events"]):
+        if "x_ref" in c["events"][k]:
+            xr_end = np.array(c["events"][k]["x_ref"], float)
+
+    def settled(x):          # same criterion as model.study: 2 cm / 0.02 rad at the end
+        with np.errstate(all="ignore"):
+            return bool(abs(x[-1, 0] - xr_end[0]) < 0.02 and abs(x[-1, 1] - xr_end[1]) < 0.02
+                        and abs(x[-1, 2] - xr_end[2]) < 0.02)
     res.update(
         ticks_compared=n, words_compared=n * 9, mismatches=mism, first_mismatch=first,
         bit_exact=exact, tick_count=rtl["tick_count"], bus_checks=rtl["bus_checks"],
         cycles_min=min(cyc), cycles_max=max(cyc), flags_seen=flags_seen, flag_ticks=counts,
         rms_pos_vs_float=rms_pos, float_lost=bool(float_bad),
         max_abs_theta=float(np.abs(xr_rtl[:, 2]).max()),
+        float_max_abs_theta=float(np.abs(xf[:, 2]).max()),
+        float_max_abs_omega=float(np.abs(xf[:, 5]).max()),
+        rtl_settled=settled(xr_rtl), float_settled=settled(xf),
         final_rtl={"x": rtl["x"][-1], "u": rtl["u"][-1], "status": rtl["status"][-1]},
         final_twin={"x": tw["x"][-1], "u": tw["u"][-1], "status": tw["status"][-1]},
         final_phys=[float(v) for v in xr_rtl[-1]], sha256=_sha(rtl),
@@ -687,6 +699,10 @@ def _sanity(img):
     fig.savefig(img / "plant_model_vs_rk4.png", dpi=100)
     plt.close(fig)
     out["rk4_max_abs_diff"] = res
+    m = re.search(r"max\|K_matlab - K_python\| = ([^,]+), relative ([^ ]+)",
+                  (ROOT / "matlab" / "check_gains.m").read_text())
+    out["matlab"] = (f"max |K_matlab − K_python| = {m.group(1)}, relative {m.group(2)}"
+                     if m else "no result block found")
     return out
 
 
@@ -814,8 +830,12 @@ def write_report(out, results, runs, sanity, qrows, meta):
           f"| **{rn['summary']}** (exit {rn['rc']}) |")
     if qrows:
         met = sum(1 for r in qrows if float(r["worst_setup_slack"]) >= 0)
-        w(f"| Quartus builds meeting 50 MHz (from `docs/results/quartus_sweep.csv`) | "
-          f"{met} / {len(qrows)} (all failures are the nonlinear plant at MUL_LAT = 0) |")
+        fails = sorted({(("nonlinear" if r["PLANT"] == "1" else "linear"), r["MUL_LAT"])
+                        for r in qrows if float(r["worst_setup_slack"]) < 0})
+        why = ("; failing: " + ", ".join(f"{p} plant at MUL_LAT = {m}" for p, m in fails)
+               if fails else "")
+        w(f"| Quartus builds meeting 50 MHz (from `docs/results/quartus_sweep.csv`, see §9) | "
+          f"{met} / {len(qrows)}{why} |")
     w("")
     w("Coverage map: which evidence covers which part of the system.")
     w("")
@@ -905,8 +925,8 @@ def write_report(out, results, runs, sanity, qrows, meta):
     plots([r for r in group("closed_loop_linear") if r["name"] != "lin_step_xz"])
     w("## 2. Closed loop, nonlinear plant")
     w("")
-    w("Nonlinear plant with the CORDIC sin/cos, built with MUL_LAT = 2 (the recommended "
-      "nonlinear build in the Quartus sweep, §9; §5 shows MUL_LAT = 0 gives the same numbers). "
+    w("Nonlinear plant with the CORDIC sin/cos, built with MUL_LAT = 2 (the nonlinear build "
+      "that met 50 MHz in the Quartus sweep, §9; §5 shows MUL_LAT = 0 gives the same numbers). "
       "The controller is the same linear LQR. The plant's tick time depends on how many angle "
       "wraps it needs, so the cycle count is a range.")
     w("")
@@ -918,15 +938,25 @@ def write_report(out, results, runs, sanity, qrows, meta):
 
     w("## 3. Word length W = 8 … 24, both plants")
     w("")
+    wl = group("word_length")
+    wl_ok = [r for r in wl if "error" not in r]
+    n_ex = sum(1 for r in wl_ok if r["bit_exact"])
+    slopes = []
+    for pl, nm_ in (("lin", "linear"), ("non", "nonlinear")):
+        pts = [(by[f"wl_{pl}_W{W}"]["W"], by[f"wl_{pl}_W{W}"]["rms_pos_vs_float"])
+               for W in range(8, 25) if f"wl_{pl}_W{W}" in by and "error" not in by[f"wl_{pl}_W{W}"]]
+        if len(pts) > 2:
+            k_ = np.polyfit([p_[0] for p_ in pts], np.log2([p_[1] for p_ in pts]), 1)[0]
+            slopes.append(f"{nm_} {2 ** -k_:.2f}×")
     w("The same 1 m / 1 m step at every controller word length the design supports, on both "
-      "plants. The RTL equals the twin at every W, and its error against float falls by about "
-      "2× per bit until the plant's own resolution is reached.")
+      f"plants. The RTL equals the twin in {n_ex} of {len(wl)} builds. A least-squares fit of "
+      "log₂(RMS error vs float) against W gives an error reduction per added bit of "
+      + " and ".join(slopes) + ".")
     w("")
     w("![word length](img/word_length.png)")
     w("")
     w("![word length traces](img/word_length_traces.png)")
     w("")
-    wl = group("word_length")
     w("| W | Formats (FS, FK, FU) | linear: RTL vs twin | linear: RMS err (m) | "
       "nonlinear: RTL vs twin | nonlinear: RMS err (m) |")
     w("| --- | --- | --- | --- | --- | --- |")
@@ -942,9 +972,19 @@ def write_report(out, results, runs, sanity, qrows, meta):
 
     w("## 4. Rounding modes and plant word length")
     w("")
+    rg = [r for r in group("rounding") if "error" not in r]
+    ratios = []
+    for W in (12, 18):
+        a_, b_ = by.get(f"rnd_lin_W{W}_nearest_nearest"), by.get(f"rnd_lin_W{W}_trunc_nearest")
+        c_ = by.get(f"rnd_lin_W{W}_nearest_trunc")
+        if all(x_ and "error" not in x_ for x_ in (a_, b_, c_)):
+            ratios.append(f"W = {W}: controller truncation ×{b_['rms_pos_vs_float'] / a_['rms_pos_vs_float']:.1f}, "
+                          f"plant truncation ×{c_['rms_pos_vs_float'] / a_['rms_pos_vs_float']:.2f}")
     w("Controller rounding (`ROUND`) and plant rounding (`PROUND`) are independent build "
-      "parameters. All four combinations are bit-exact at W = 12 and W = 18; truncation "
-      "costs accuracy (larger error vs float), never correctness.")
+      f"parameters, and the plant word length WP is a generator option. {sum(1 for r in rg if r['bit_exact'])} "
+      f"of {len(group('rounding'))} builds are bit-exact. Truncation changes the accuracy, "
+      "not the agreement: RMS error vs float relative to round-to-nearest on the linear "
+      "plant, " + "; ".join(ratios) + ".")
     w("")
     w("![rounding](img/rounding.png)")
     w("")
@@ -956,8 +996,11 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("Every combination of multiply-accumulate units (1, 2, 3, 6, 12) and multiplier "
       "pipeline depth (0, 1, 2 for the linear plant; 0, 2 for the nonlinear plant) runs the "
       "same flight. The SHA-256 of the complete RTL trace (all ticks, states, thrusts, STATUS) "
-      "is identical inside each plant: the knobs change only the cycle count, which is "
-      "measured here and compared with the `TICK_LATENCY` the RTL reports.")
+      "is compared inside each plant; equal hashes mean identical numbers. The cycle count "
+      "per tick is measured from the `CTRL.STEP` write to `tick_done` and checked against "
+      "the `TICK_LATENCY` parameter the RTL reports: the linear plant takes exactly "
+      "TICK_LATENCY + 1 cycles; for the nonlinear plant TICK_LATENCY is a worst case that "
+      "allows the maximum number of angle-wrap steps, so a tick may take fewer cycles.")
     w("")
     w("![cycles](img/nmac_cycles.png)")
     w("")
@@ -975,6 +1018,10 @@ def write_report(out, results, runs, sanity, qrows, meta):
                  ("Measured cycles STEP→tick_done", lambda r: f"{r['cycles_min']}–"
                   f"{r['cycles_max']}" if r["cycles_min"] != r["cycles_max"]
                   else r["cycles_min"]),
+                 ("Check", lambda r: ("= TICK_LATENCY + 1 ✅" if r["cycles_min"] == r[
+                     "cycles_max"] == r["tick_latency_param"] + 1 else "❌") if r["plant"] ==
+                  "linear" else ("≤ TICK_LATENCY + 1 (worst case) ✅" if r["cycles_max"] <=
+                                 r["tick_latency_param"] + 1 else "❌")),
                  ("Trace SHA-256", lambda r: f"`{r['sha256'][:16]}…`"),
                  ("RTL vs twin", exact_cell), ("Verdict", verdict)])
 
@@ -996,14 +1043,22 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("")
     w("Cases built to hit each saturation path, the angle-reduction paths of the nonlinear "
       "plant, a quantization limit cycle and a tick overrun. The RTL must stay bit-exact "
-      "*and* raise the right STATUS flag; the flight itself may fail (that is the point of "
-      "the 3 m step).")
+      "*and* raise the STATUS flags the case targets. The flight itself is allowed to fail "
+      "here: these cases leave the range the formats were sized for, on purpose.")
     w("")
     st_rows = [r for r in group("edge") if r.get("kind") == "step"]
-    table(st_rows, base_cols + [("max |θ| (rad)", lambda r: f"{r['max_abs_theta']:.2f}"
-                                 if "max_abs_theta" in r else "–"),
-                                ("Float loop", lambda r: "loses the drone"
-                                 if r.get("float_lost") else "ok")])
+    table(st_rows, base_cols + [
+        ("max |θ| RTL / float (rad)", lambda r: f"{r['max_abs_theta']:.2f} / "
+         f"{r['float_max_abs_theta']:.2f}" if "max_abs_theta" in r else "–"),
+        ("max |ω| float (rad/s)", lambda r: f"{r['float_max_abs_omega']:.1f}"
+         if "float_max_abs_omega" in r else "–"),
+        ("Settled at end, RTL / float", lambda r: f"{'yes' if r['rtl_settled'] else 'no'} / "
+         f"{'yes' if r['float_settled'] else 'no'}" if "rtl_settled" in r else "–"),
+        ("θ RMS, last 1 s (rad)", lambda r: _fmt_e(r.get("ss_theta_rms")))])
+    w("*Settled* uses the word-length study's criterion: within 2 cm and 0.02 rad of the "
+      "final reference at the last tick. ω is the state the plant format (±16 at WP = 32, "
+      "FP = 27) limits first.")
+    w("")
     ov = [r for r in group("edge") if r.get("kind") == "run"]
     w("Overrun (free-running `CTRL.RUN`, 3,000 clock cycles):")
     w("")
@@ -1043,9 +1098,9 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("")
     w("Quartus does not run in this environment; these numbers are parsed from the reports "
       "committed in `docs/results/` (Quartus Prime 25.1std.0 Lite on the owner's PC). "
-      "**Pending refresh:** the nonlinear plant is being pipelined so that it meets 50 MHz "
-      "without `MUL_LAT = 2`; the nonlinear rows below are from before that change and will "
-      "be replaced by a new sweep.")
+      "**Pending refresh:** a separate change pipelines the nonlinear plant itself; the "
+      "nonlinear rows below predate it and will be replaced once that design is recompiled "
+      "in Quartus.")
     w("")
     if qrows:
         w("![quartus slack](img/quartus_slack.png)")
@@ -1078,8 +1133,8 @@ def write_report(out, results, runs, sanity, qrows, meta):
       f"{sanity['K_max']:.3f}). python-control uses the same SciPy solver, so this checks the "
       f"wrapper and the gain formula; the solver itself is checked by the Riccati residual, "
       f"{sanity['dare_residual_rel']:.1e} relative to max |P|, and by MATLAB below. Closed-loop spectral radius ρ(Ad − Bd·K) = {sanity['rho']:.10f} < 1 "
-      "(stable). MATLAB `dlqr` agrees to 5.94e-13 (result block in `matlab/check_gains.m`, "
-      "run on the owner's PC; MATLAB does not run here).")
+      f"(stable). MATLAB `dlqr`: {sanity['matlab']} (result block in `matlab/check_gains.m`, "
+      "recorded on the owner's PC; MATLAB does not run here).")
     w("- **Nonlinear plant step vs continuous time.** The plant (float model, twin and RTL "
       "alike) advances with a constant-acceleration step per tick. Against a 20-substep RK4 "
       "integration of the same ODE, in closed loop over 4 s, the largest differences are: "
@@ -1215,7 +1270,7 @@ def main(argv=None):
         "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
                                  capture_output=True, text=True).stdout.strip(),
         "sim": subprocess.run(["iverilog", "-V"], capture_output=True,
-                              text=True).stdout.splitlines()[0].strip(),
+                              text=True).stdout.splitlines()[0].replace("()", "").strip(),
         "python": platform.python_version(), "cocotb": cocotb.__version__,
         "cmd": "python scripts/verification_evidence.py " + " ".join(argv or sys.argv[1:]),
         "wall_s": round(time.time() - t0, 1),
