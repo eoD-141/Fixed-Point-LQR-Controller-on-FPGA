@@ -37,14 +37,15 @@ def n_wraps(theta, n):
 
 
 def expected_cycles(theta, n, mul_lat):
-    """Documented plant_nonlinear step time (module header): start edge -> done edge."""
-    return n_wraps(theta, n) + n.NC + 9 + 7 * mul_lat
+    """Documented plant_nonlinear step time (module header): start edge -> done edge.
+    The plant's pipeline is fixed, so mul_lat does not change it."""
+    return n_wraps(theta, n) + n.NC + 15
 
 
 def expected_latency(f, n, mul_lat):
     """Documented LATENCY localparam: the worst case over all WP-bit theta."""
     nred = -(-((1 << (f.WP - 1)) - n.PI) // n.TWO_PI)
-    return nred + n.NC + 9 + 7 * mul_lat
+    return nred + n.NC + 15
 
 
 def _setup():
