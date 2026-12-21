@@ -133,10 +133,14 @@ def _write_atomic(path: Path, text: str):
 
 
 def main(W: int = 18, WP: int = 32, out_vh=DEFAULT_VH, out_json=DEFAULT_JSON,
-         mode: str = "nearest", pmode: str = "nearest"):
-    """Write the Verilog header and JSON vectors; returns (Formats, Consts)."""
+         mode: str = "nearest", pmode: str = "nearest", fmt: formats.Formats = None):
+    """Write the Verilog header and JSON vectors; returns (Formats, Consts).
+
+    fmt (optional) replaces formats.choose(W, WP, mode, pmode), for builds with hand-picked
+    fraction bits (the Q-point experiment of model/fxp_effects.py); W, WP, mode, pmode are then
+    ignored."""
     p = params.PARAMS
-    f = formats.choose(W, WP, mode, pmode)
+    f = fmt if fmt is not None else formats.choose(W, WP, mode, pmode)
     Ad, Bd, K = formats.default_model()
     c = twin.make_consts(f, Ad, Bd, K, p)
     n = twin_nl.make_nl_consts(f, p)
