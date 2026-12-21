@@ -1,0 +1,25 @@
+tag,W,N_MAC,MUL_LAT,PLANT,status,logic_elements,registers,mult9,memory_bits,worst_setup_slack,setup_slack_by_clock_corner
+W8_N2_M0_P1,8,2,0,1,ok,4568,1883,10,0,3.348,Fast 1200mV 0C Model / clk50=12.769; Slow 1200mV 0C Model / clk50=4.598; Slow 1200mV 85C Model / clk50=3.348
+W8_N2_M2_P1,8,2,2,1,ok,4616,1910,10,0,3.791,Fast 1200mV 0C Model / clk50=12.852; Slow 1200mV 0C Model / clk50=5.064; Slow 1200mV 85C Model / clk50=3.791
+W8_N12_M0_P1,8,12,0,1,ok,5243,2132,20,0,4.119,Fast 1200mV 0C Model / clk50=13.074; Slow 1200mV 0C Model / clk50=5.365; Slow 1200mV 85C Model / clk50=4.119
+W8_N12_M2_P1,8,12,2,1,ok,5304,2257,20,0,4.471,Fast 1200mV 0C Model / clk50=13.252; Slow 1200mV 0C Model / clk50=5.684; Slow 1200mV 85C Model / clk50=4.471
+W12_N2_M0_P1,12,2,0,1,ok,5683,2203,12,0,4.047,Fast 1200mV 0C Model / clk50=13.075; Slow 1200mV 0C Model / clk50=5.377; Slow 1200mV 85C Model / clk50=4.047
+W12_N2_M2_P1,12,2,2,1,ok,5735,2254,12,0,3.348,Fast 1200mV 0C Model / clk50=12.685; Slow 1200mV 0C Model / clk50=4.64; Slow 1200mV 85C Model / clk50=3.348
+W12_N12_M0_P1,12,12,0,1,ok,6272,2540,32,0,4.554,Fast 1200mV 0C Model / clk50=13.11; Slow 1200mV 0C Model / clk50=5.55; Slow 1200mV 85C Model / clk50=4.554
+W12_N12_M2_P1,12,12,2,1,ok,6369,2729,32,0,3.03,Fast 1200mV 0C Model / clk50=12.531; Slow 1200mV 0C Model / clk50=4.272; Slow 1200mV 85C Model / clk50=3.03
+W16_N2_M0_P1,16,2,0,1,ok,5513,2523,12,0,4.248,Fast 1200mV 0C Model / clk50=13.144; Slow 1200mV 0C Model / clk50=5.458; Slow 1200mV 85C Model / clk50=4.248
+W16_N2_M2_P1,16,2,2,1,ok,5581,2574,12,0,4.702,Fast 1200mV 0C Model / clk50=13.355; Slow 1200mV 0C Model / clk50=5.924; Slow 1200mV 85C Model / clk50=4.702
+W16_N12_M0_P1,16,12,0,1,ok,6607,2948,32,0,2.992,Fast 1200mV 0C Model / clk50=12.429; Slow 1200mV 0C Model / clk50=4.388; Slow 1200mV 85C Model / clk50=2.992
+W16_N12_M2_P1,16,12,2,1,ok,6727,3201,32,0,3.556,Fast 1200mV 0C Model / clk50=12.902; Slow 1200mV 0C Model / clk50=4.825; Slow 1200mV 85C Model / clk50=3.556
+W18_N2_M0_P1,18,2,0,1,ok,6856,2683,12,0,1.884,Fast 1200mV 0C Model / clk50=12.264; Slow 1200mV 0C Model / clk50=3.412; Slow 1200mV 85C Model / clk50=1.884
+W18_N2_M2_P1,18,2,2,1,ok,6845,2792,12,0,4.613,Fast 1200mV 0C Model / clk50=13.192; Slow 1200mV 0C Model / clk50=5.675; Slow 1200mV 85C Model / clk50=4.613
+W18_N12_M0_P1,18,12,0,1,ok,7469,3152,32,0,4.472,Fast 1200mV 0C Model / clk50=13.028; Slow 1200mV 0C Model / clk50=5.645; Slow 1200mV 85C Model / clk50=4.472
+W18_N12_M2_P1,18,12,2,1,ok,7613,3437,32,0,4.339,Fast 1200mV 0C Model / clk50=12.994; Slow 1200mV 0C Model / clk50=5.489; Slow 1200mV 85C Model / clk50=4.339
+W20_N2_M0_P1,20,2,0,1,ok,7231,2843,22,0,1.177,Fast 1200mV 0C Model / clk50=11.814; Slow 1200mV 0C Model / clk50=2.918; Slow 1200mV 85C Model / clk50=1.177
+W20_N2_M2_P1,20,2,2,1,ok,7301,3038,22,0,4.131,Fast 1200mV 0C Model / clk50=13.033; Slow 1200mV 0C Model / clk50=5.338; Slow 1200mV 85C Model / clk50=4.131
+W20_N12_M0_P1,20,12,0,1,ok,8378,3356,92,0,4.44,Fast 1200mV 0C Model / clk50=13.184; Slow 1200mV 0C Model / clk50=5.732; Slow 1200mV 85C Model / clk50=4.44
+W20_N12_M2_P1,20,12,2,1,ok,8742,4153,92,0,4.602,Fast 1200mV 0C Model / clk50=13.224; Slow 1200mV 0C Model / clk50=5.84; Slow 1200mV 85C Model / clk50=4.602
+W24_N2_M0_P1,24,2,0,1,ok,8077,3163,22,0,0.831,Fast 1200mV 0C Model / clk50=11.763; Slow 1200mV 0C Model / clk50=2.466; Slow 1200mV 85C Model / clk50=0.831
+W24_N2_M2_P1,24,2,2,1,ok,8175,3346,22,0,4.841,Fast 1200mV 0C Model / clk50=13.109; Slow 1200mV 0C Model / clk50=5.762; Slow 1200mV 85C Model / clk50=4.841
+W24_N12_M0_P1,24,12,0,1,ok,9676,4196,92,0,3.811,Fast 1200mV 0C Model / clk50=13.009; Slow 1200mV 0C Model / clk50=5.123; Slow 1200mV 85C Model / clk50=3.811
+W24_N12_M2_P1,24,12,2,1,ok,9809,4721,92,0,5.099,Fast 1200mV 0C Model / clk50=13.347; Slow 1200mV 0C Model / clk50=6.233; Slow 1200mV 85C Model / clk50=5.099

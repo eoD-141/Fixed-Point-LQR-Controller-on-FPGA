@@ -73,7 +73,8 @@ dropped and sets STATUS.OVERRUN. A STEP written during a tick waits for it to fi
 the linear plant above. `PLANT=1` closes the loop around `plant_nonlinear` (absolute thrusts
 F = U + DIST, bit-exact with `twin_nl.nl_plant_step`). Then the plant time depends on the
 angle (wrap steps), so TICK_LATENCY uses the worst case
-`LAT_P = NRED + NC + 9 + 7*MUL_LAT` (NRED = 3, NC = 24: 36 at MUL_LAT=0) and a tick may
+`LAT_P = NRED + NC + 15` (NRED = 3, NC = 24: 42; the plant's 4-stage multiply pipeline is
+fixed, so MUL_LAT does not change it) and a tick may
 finish earlier: wait for `tick_done` / STATUS, do not count cycles. DIV >= TICK_LATENCY + 1 still
 guarantees no overrun.
 

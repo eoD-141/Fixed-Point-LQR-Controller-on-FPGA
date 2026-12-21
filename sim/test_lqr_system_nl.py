@@ -30,9 +30,9 @@ def _nl_setup():
 
 def expected_tick_latency_nl(n_mac, mul_lat, nred, nc):
     """Documented lqr_system TICK_LATENCY for PLANT=1: lqr_core latency + worst-case
-    plant_nonlinear latency (NRED + NC + 9 + 7*MUL_LAT) + 3 sequencer edges."""
+    plant_nonlinear latency (NRED + NC + 15, independent of MUL_LAT) + 3 sequencer edges."""
     return ((12 // n_mac + mul_lat + 2 + (1 if n_mac >= 6 else 0))
-            + (nred + nc + 9 + 7 * mul_lat) + 3)
+            + (nred + nc + 15) + 3)
 
 
 def _nred(f, n):
@@ -134,7 +134,8 @@ def test_system_nonlinear():
 
 
 def test_system_nonlinear_nmac12_mul2():
-    """Large angle with 12 multipliers and MUL_LAT=2 (slowest plant and controller timing)."""
+    """Large angle with 12 multipliers and MUL_LAT=2 (slowest controller timing; the plant
+    pipeline is the same for every MUL_LAT)."""
     _run(18, 12, 2, ["scenario_bit_exact_nl/scenario=nl_large_angle", "tick_latency_nl"])
 
 

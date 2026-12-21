@@ -4,6 +4,48 @@ Status: **run on 2026-12-11** on the project owner's Windows PC, Quartus Prime 2
 
 Parser check against real Quartus output: `W18_N2_M0_P0` (the repo defaults) reproduces the stand-alone default build in `quartus_default.md` exactly (5,391 LEs, 2,399 registers, 12 mult9, +1.074 ns), and the CSV rows for `W8_N2_M0_P1` and `W24_N12_M2_P1` were compared field by field with their `lqr_fpga.fit.summary` / `lqr_fpga.sta.summary` files. Real Quartus 25.1 summaries use the layout the fixtures assume, so no parser change was needed.
 
+> **Note (2026-12-21):** the `PLANT=1` rows in the main table below were compiled before `plant_nonlinear` got its own fixed 4-stage multiply pipeline. They describe the old plant, whose timing depended on `MUL_LAT`. The pipelined plant was compiled again on 2026-12-21; see the next section.
+
+## Pipelined nonlinear plant (2026-12-21)
+
+Status: **run on 2026-12-21** on the project owner's Windows PC, Quartus Prime 25.1std.0 Lite (Build 1129), 24 full compiles of the nonlinear half of the grid, branch `feature/pipelined-nonlinear-plant` at `8a14961`:
+
+    python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 1 --mul-lat 0 2 --csv docs\results\quartus_sweep_pipelined.csv
+
+CSV: [quartus_sweep_pipelined.csv](quartus_sweep_pipelined.csv). All 24 builds finished `ok`. One extra row (`W18_N2_M0_P1`, `prepare_failed`: Windows reported the build folder in use because a shell's working directory was inside it) and one duplicate of the same configuration were removed; the rerun gave the same numbers as the first build of that configuration. Fmax below is 1000 / (20 − slack) at slow 85C; this formula reproduces every Fmax of the main table and the 55.20 MHz the Timing Analyzer reported for W=18, N_MAC=2, MUL_LAT=0.
+
+**Findings**
+- **All 24 pipelined nonlinear builds meet 50 MHz, at `MUL_LAT=0` too** (slow 85C worst setup slack +0.831 to +4.554 ns at `MUL_LAT=0`, +3.030 to +5.099 ns at `MUL_LAT=2`). The old plant failed every `MUL_LAT=0` build by 10.4 to 13.1 ns. The rule "build `PLANT=1` only with `MUL_LAT=2`" is retired.
+- **The critical path left the plant.** For W=18, N_MAC=2, MUL_LAT=0 the three worst paths run inside `lqr_core`, from `cnt[2]` to `g_mac[1].a1[38..36]` (+1.884, +1.967, +2.002 ns; data delays 18.0 ns). The worst path inside `plant_nonlinear` (`x_r[35]` → `xn0_r[0]`) has +4.814 ns (15.1 ns data delay). This is the same controller MAC path that limits the linear builds at `MUL_LAT=0` (+0.631 to +1.296 ns), which is why the N_MAC=2, MUL_LAT=0 points at W=18, 20, 24 are the tightest (+1.884, +1.177, +0.831 ns).
+- **Area:** the pipeline costs little. W=18, N_MAC=2, MUL_LAT=0: 6,856 LEs, 2,683 registers, 12 nine-bit multipliers, versus 6,769 LEs and +4.488 ns for the old plant's recommended `MUL_LAT=2` build. No configuration uses memory bits.
+
+| W | N_MAC | MUL_LAT | LEs | registers | 9-bit mult | slack, old plant (ns) | slack, pipelined plant (ns) | Fmax (MHz) | 50 MHz |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | 2 | 0 | 4,568 | 1,883 | 10 | -12.821 | +3.348 | 60.05 | met |
+| 8 | 2 | 2 | 4,616 | 1,910 | 10 | +2.954 | +3.791 | 61.69 | met |
+| 8 | 12 | 0 | 5,243 | 2,132 | 20 | -13.138 | +4.119 | 62.97 | met |
+| 8 | 12 | 2 | 5,304 | 2,257 | 20 | +3.442 | +4.471 | 64.40 | met |
+| 12 | 2 | 0 | 5,683 | 2,203 | 12 | -11.349 | +4.047 | 62.68 | met |
+| 12 | 2 | 2 | 5,735 | 2,254 | 12 | +4.320 | +3.348 | 60.05 | met |
+| 12 | 12 | 0 | 6,272 | 2,540 | 32 | -10.644 | +4.554 | 64.74 | met |
+| 12 | 12 | 2 | 6,369 | 2,729 | 32 | +4.213 | +3.030 | 58.93 | met |
+| 16 | 2 | 0 | 5,513 | 2,523 | 12 | -12.207 | +4.248 | 63.48 | met |
+| 16 | 2 | 2 | 5,581 | 2,574 | 12 | +4.197 | +4.702 | 65.37 | met |
+| 16 | 12 | 0 | 6,607 | 2,948 | 32 | -11.636 | +2.992 | 58.80 | met |
+| 16 | 12 | 2 | 6,727 | 3,201 | 32 | +3.792 | +3.556 | 60.81 | met |
+| 18 | 2 | 0 | 6,856 | 2,683 | 12 | -11.740 | +1.884 | 55.20 | met |
+| 18 | 2 | 2 | 6,845 | 2,792 | 12 | +4.488 | +4.613 | 64.99 | met |
+| 18 | 12 | 0 | 7,469 | 3,152 | 32 | -12.759 | +4.472 | 64.40 | met |
+| 18 | 12 | 2 | 7,613 | 3,437 | 32 | +4.339 | +4.339 | 63.85 | met |
+| 20 | 2 | 0 | 7,231 | 2,843 | 22 | -10.917 | +1.177 | 53.13 | met |
+| 20 | 2 | 2 | 7,301 | 3,038 | 22 | +3.200 | +4.131 | 63.02 | met |
+| 20 | 12 | 0 | 8,378 | 3,356 | 92 | -12.059 | +4.440 | 64.27 | met |
+| 20 | 12 | 2 | 8,742 | 4,153 | 92 | +4.774 | +4.602 | 64.94 | met |
+| 24 | 2 | 0 | 8,077 | 3,163 | 22 | -11.799 | +0.831 | 52.17 | met |
+| 24 | 2 | 2 | 8,175 | 3,346 | 22 | +3.651 | +4.841 | 65.97 | met |
+| 24 | 12 | 0 | 9,676 | 4,196 | 92 | -10.362 | +3.811 | 61.77 | met |
+| 24 | 12 | 2 | 9,809 | 4,721 | 92 | +5.232 | +5.099 | 67.11 | met |
+
 ## How to run (Windows, Quartus Prime Lite with MAX 10 support)
 From the repo root, in a shell where `quartus_sh` is on PATH (a Quartus command shell), or with `--quartus-bin`:
 
@@ -28,7 +70,7 @@ For `--plant 1` use `--mul-lat 0 2`, e.g. `python scripts\quartus_sweep.py --W 1
 - **Where it fails:** for W=18, N_MAC=2, PLANT=1, MUL_LAT=0 the three worst paths run inside `plant_nonlinear`, from `dvz_r[2]` to `xn0_r[28]`, slack -11.74 ns with a 31.6 ns data delay. That is the plant's state-update multiply-round-add-saturate chain. The CORDIC is not on the worst path.
 - **Hold** is met everywhere: worst +0.140 ns (fast 0C model). No configuration uses memory bits.
 - **N_MAC=12** (adder tree) costs 584 to 1,662 more LEs and 10 to 70 more 9-bit multiplier elements than N_MAC=2, with similar slack. The multiplier count steps up at W=20 and W=24 (22 at N_MAC=2, 92 at N_MAC=12).
-- **Recommendation:** build the nonlinear plant only with `MUL_LAT=2`. The defaults (`PLANT=0`, `MUL_LAT=0`) stay as they are.
+- **Recommendation (for the old plant):** build the nonlinear plant only with `MUL_LAT=2`. The defaults (`PLANT=0`, `MUL_LAT=0`) stay as they are. Superseded on 2026-12-21: the pipelined plant meets 50 MHz at every `MUL_LAT` (section at the top).
 
 ## Results
 Worst setup slack is the minimum over the three corner models (it is always the slow 85C model here). Fmax and hold slack were read from each build's `lqr_fpga.sta.rpt` / `.sta.summary`; they are not in the CSV.
