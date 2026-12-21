@@ -252,6 +252,7 @@ docs/           design docs, register map, results
 8. Fixed-point study and write-up.
 
 Status: stage 7 (`plant_nonlinear` with CORDIC) is implemented on branch `feature/nonlinear-plant-fxp-study`; the stage 8 study code is in place, results pending.
+Update 2026-12-21: the Quartus sweep showed the nonlinear plant failing 50 MHz at `MUL_LAT = 0`, so, per §8 item 3, `plant_nonlinear` got its own fixed 4-stage multiply pipeline (branch `feature/pipelined-nonlinear-plant`; see `docs/DESIGN_RATIONALE.md` ADR-5).
 
 ## 11. Left to the builder
 

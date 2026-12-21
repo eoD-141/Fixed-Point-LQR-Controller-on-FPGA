@@ -112,9 +112,9 @@ def all_cases(quick=False):
              x0=[0.05, -0.05, 0.1, 0, 0, 0], events=kick(0, 10, [0.3, -0.3]),
              n_ticks=T(3000), plot=True, expect_flags=4),
     ]
-    # B. closed loop, nonlinear plant (MUL_LAT = 2: the recommended nonlinear build so far)
+    # B. closed loop, nonlinear plant (default build: N_MAC = 2, MUL_LAT = 0)
     g = "closed_loop_nonlinear"
-    nl = dict(plant="nonlinear", mul_lat=2)
+    nl = dict(plant="nonlinear")
     cs += [
         case("nl_hover", g, "Origin, zero reference: absolute thrust = hover, stays put",
              n_ticks=T(1000), plot=True, **nl),
@@ -132,7 +132,7 @@ def all_cases(quick=False):
     for W in range(8, 25):
         for pl in ("linear", "nonlinear"):
             cs.append(case(f"wl_{pl[:3]}_W{W}", g, f"step_xz, W = {W}, {pl} plant", W=W,
-                           plant=pl, mul_lat=2 if pl == "nonlinear" else 0,
+                           plant=pl, 
                            x_ref=[1, 1, 0, 0, 0, 0], n_ticks=T(3000)))
     # D. rounding modes (controller x plant)
     g = "rounding"
@@ -147,7 +147,7 @@ def all_cases(quick=False):
         for pmode in ("nearest", "trunc"):
             cs.append(case(f"rnd_nl_W12_{mode}_{pmode}", g,
                            f"step_xz, W = 12, nonlinear, controller {mode}, plant {pmode}",
-                           W=12, mode=mode, pmode=pmode, plant="nonlinear", mul_lat=2,
+                           W=12, mode=mode, pmode=pmode, plant="nonlinear",
                            x_ref=[1, 1, 0, 0, 0, 0], n_ticks=T(3000)))
     for WP in (24, 28):
         cs.append(case(f"rnd_lin_W18_WP{WP}", g, f"step_xz, W = 18, plant word length {WP}",
@@ -190,18 +190,18 @@ def all_cases(quick=False):
              "plant range, the plant saturates (flagged)", x_ref=[3, 0, 0, 0, 0, 0], n_ticks=T(3000),
              plot=True, expect_flags=4 | 8),
         case("edge_nl_large_step", g, "3 m step on the nonlinear plant: far outside the "
-             "range the formats were sized for; θ passes π/2 and π (fold and wrap paths)", plant="nonlinear", mul_lat=2,
+             "range the formats were sized for; θ passes π/2 and π (fold and wrap paths)", plant="nonlinear",
              x_ref=[3, 0, 0, 0, 0, 0], n_ticks=T(3000), plot=True, expect_flags=4),
         case("edge_nl_theta_wrap", g, "θ0 = 2π + 0.3 rad, reference θ = 2π: the plant wraps "
              "the angle by -2π before the CORDIC; must fly like a 0.3 rad recovery",
-             plant="nonlinear", mul_lat=2, x0=[0, 0, 2 * math.pi + 0.3, 0, 0, 0],
+             plant="nonlinear", x0=[0, 0, 2 * math.pi + 0.3, 0, 0, 0],
              x_ref=[0, 0, 2 * math.pi, 0, 0, 0], n_ticks=T(2000), plot=True),
         case("edge_nl_theta_wrap_neg", g, "θ0 = -2π - 0.3 rad, reference θ = -2π: wrap by +2π",
-             plant="nonlinear", mul_lat=2, x0=[0, 0, -2 * math.pi - 0.3, 0, 0, 0],
+             plant="nonlinear", x0=[0, 0, -2 * math.pi - 0.3, 0, 0, 0],
              x_ref=[0, 0, -2 * math.pi, 0, 0, 0], n_ticks=T(2000), plot=True),
         case("edge_nl_theta_far", g, "θ0 = 6.0 rad, reference 0: the LQR drives ω past the "
              "±16 rad/s range of the plant format, so the plant saturates (flagged)",
-             plant="nonlinear", mul_lat=2, x0=[0, 0, 6.0, 0, 0, 0], n_ticks=T(1000),
+             plant="nonlinear", x0=[0, 0, 6.0, 0, 0, 0], n_ticks=T(1000),
              plot=True, expect_flags=4 | 8),
         case("edge_W8_limit_cycle", g, "W = 8 hover_offset: bounded, but a quantization limit "
              "cycle instead of settling", W=8, x0=[0.1, 0.1, 0.1, 0, 0, 0], n_ticks=T(4000),
@@ -221,7 +221,7 @@ def all_cases(quick=False):
              "nearest", x_ref=[1, 1, 0, 0, 0, 0], n_ticks=T(500), expect="mismatch",
              fault={"rtl_round": 0}),
         case("neg_twin_gravity_lsb", g, "Nonlinear twin with g·Ts (TG) + 1 LSB; RTL "
-             "unchanged", plant="nonlinear", mul_lat=2, n_ticks=T(500), expect="mismatch",
+             "unchanged", plant="nonlinear", n_ticks=T(500), expect="mismatch",
              fault={"twin_tg_lsb": 1}),
         case("neg_rtl_nmac_ok", g, "Control for the control: RTL with N_MAC = 12, MUL_LAT = 2 "
              "vs the same twin is still exact", n_mac=12, mul_lat=2,
@@ -540,7 +540,7 @@ def _group_plots(results, work, img):
             continue
         e = [by[f"wl_{pl}_W{W}"]["rms_pos_vs_float"] for W in Ws]
         ok = [by[f"wl_{pl}_W{W}"]["bit_exact"] for W in Ws]
-        lab = "linear" if pl == "lin" else "nonlinear (MUL_LAT=2)"
+        lab = "linear" if pl == "lin" else "nonlinear"
         ax[0].semilogy(Ws, e, "o-", color=col, label=lab)
         ax[1].bar(np.array(Ws) + (-0.2 if pl == "lin" else 0.2), [1 if o else 0 for o in ok],
                   width=0.4, color=col, label=lab)
@@ -623,14 +623,19 @@ def _group_plots(results, work, img):
 
 
 def _quartus_rows():
-    """Rows of docs/results/quartus_sweep.csv, with Fmax (slow 85 C) joined from the table in
-    quartus_sweep.md (Fmax is read from each build's .sta report and is not in the CSV)."""
-    p = ROOT / "docs" / "results" / "quartus_sweep.csv"
+    """Quartus results for the current RTL. Linear rows (PLANT=0) come from
+    docs/results/quartus_sweep.csv, Fmax joined from the table in quartus_sweep.md. Nonlinear
+    rows (PLANT=1) come from quartus_sweep_pipelined.csv, the sweep of the pipelined
+    plant_nonlinear, when it exists; their Fmax is 1000 / (20 - slack), the formula
+    quartus_sweep.md documents for that sweep. Each row gets source = "main" or "pipelined";
+    superseded nonlinear rows of the main sweep are returned with source = "superseded"."""
+    res = ROOT / "docs" / "results"
+    p = res / "quartus_sweep.csv"
     if not p.exists():
         return []
     rows = [r for r in csv.DictReader(p.open()) if r["status"] == "ok"]
     fmax = {}
-    md = ROOT / "docs" / "results" / "quartus_sweep.md"
+    md = res / "quartus_sweep.md"
     for line in md.read_text().splitlines() if md.exists() else []:
         m = re.match(r"\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|"
                      r"(?:[^|]*\|){5}\s*([\d.]+)\s*\|", line)
@@ -638,13 +643,25 @@ def _quartus_rows():
             fmax[m.group(1, 2, 3, 4)] = float(m.group(5))
     for r in rows:
         r["fmax"] = fmax.get((r["W"], r["N_MAC"], r["MUL_LAT"], r["PLANT"]))
+        r["source"] = "main"
+    pp = res / "quartus_sweep_pipelined.csv"
+    if pp.exists():
+        new = [r for r in csv.DictReader(pp.open()) if r["status"] == "ok"]
+        for r in new:
+            r["fmax"] = 1000.0 / (20.0 - float(r["worst_setup_slack"]))
+            r["source"] = "pipelined"
+        for r in rows:
+            if r["PLANT"] == "1":
+                r["source"] = "superseded"
+        rows += new
     return rows
 
 
 def _quartus_plot(img):
-    rows = _quartus_rows()
+    allrows = _quartus_rows()
+    rows = [r for r in allrows if r["source"] != "superseded"]
     if not rows:
-        return rows
+        return allrows
     plt = _plt()
     fig, ax = plt.subplots(figsize=(10, 3.8))
     keys = sorted({(r["PLANT"], r["MUL_LAT"]) for r in rows})
@@ -658,12 +675,13 @@ def _quartus_plot(img):
     ax.axhline(0, color="k", lw=0.8)
     ax.set_xlabel("W (left dot N_MAC = 2, right dot N_MAC = 12)")
     ax.set_ylabel("worst setup slack, slow 85 °C (ns)")
-    ax.set_title("48 Quartus builds at 50 MHz (above 0 = timing met)", fontsize=9)
+    ax.set_title(f"{len(rows)} Quartus builds of the current RTL at 50 MHz "
+                 "(above 0 = timing met)", fontsize=9)
     ax.legend(fontsize=8, ncol=2)
     fig.tight_layout()
     fig.savefig(img / "quartus_slack.png", dpi=100)
     plt.close(fig)
-    return rows
+    return allrows
 
 
 def _sanity(img):
@@ -832,14 +850,15 @@ def write_report(out, results, runs, sanity, qrows, meta):
         w(f"| pytest `{rn['tag']}` ({rn['cmd']}"
           f"{' ' + ' '.join(f'{k}={v}' for k, v in rn['env'].items()) if rn['env'] else ''}) "
           f"| **{rn['summary']}** (exit {rn['rc']}) |")
-    if qrows:
-        met = sum(1 for r in qrows if float(r["worst_setup_slack"]) >= 0)
+    cur = [r for r in qrows or [] if r["source"] != "superseded"]
+    if cur:
+        met = sum(1 for r in cur if float(r["worst_setup_slack"]) >= 0)
         fails = sorted({(("nonlinear" if r["PLANT"] == "1" else "linear"), r["MUL_LAT"])
-                        for r in qrows if float(r["worst_setup_slack"]) < 0})
+                        for r in cur if float(r["worst_setup_slack"]) < 0})
         why = ("; failing: " + ", ".join(f"{p} plant at MUL_LAT = {m}" for p, m in fails)
                if fails else "")
-        w(f"| Quartus builds meeting 50 MHz (from `docs/results/quartus_sweep.csv`, see §9) | "
-          f"{met} / {len(qrows)}{why} |")
+        w(f"| Quartus builds of the current RTL meeting 50 MHz (from `docs/results/`, see §9) | "
+          f"{met} / {len(cur)}{why} |")
     w("")
     w("Coverage map: which evidence covers which part of the system.")
     w("")
@@ -929,8 +948,8 @@ def write_report(out, results, runs, sanity, qrows, meta):
     plots([r for r in group("closed_loop_linear") if r["name"] != "lin_step_xz"])
     w("## 2. Closed loop, nonlinear plant")
     w("")
-    w("Nonlinear plant with the CORDIC sin/cos, built with MUL_LAT = 2 (the nonlinear build "
-      "that met 50 MHz in the Quartus sweep, §9; §5 shows MUL_LAT = 0 gives the same numbers). "
+    w("Nonlinear plant with the CORDIC sin/cos (pipelined), default build N_MAC = 2, "
+      "MUL_LAT = 0 (§5 covers the other settings; §9 shows all of them meet 50 MHz). "
       "The controller is the same linear LQR. The plant's tick time depends on how many angle "
       "wraps it needs, so the cycle count is a range.")
     w("")
@@ -1102,9 +1121,10 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("")
     w("Quartus does not run in this environment; these numbers are parsed from the reports "
       "committed in `docs/results/` (Quartus Prime 25.1std.0 Lite on the owner's PC). "
-      "**Pending refresh:** a separate change pipelines the nonlinear plant itself; the "
-      "nonlinear rows below predate it and will be replaced once that design is recompiled "
-      "in Quartus.")
+      "Linear rows: `quartus_sweep.csv`. Nonlinear rows: `quartus_sweep_pipelined.csv`, the "
+      "sweep of the pipelined `plant_nonlinear` that is in this RTL (Fmax there is "
+      "1000 / (20 − slack), as `quartus_sweep.md` documents). The older nonlinear rows, "
+      "compiled before the plant was pipelined, are listed last for comparison only.")
     w("")
     if qrows:
         w("![quartus slack](img/quartus_slack.png)")
@@ -1112,15 +1132,18 @@ def write_report(out, results, runs, sanity, qrows, meta):
         w("| Plant | MUL_LAT | Builds | Met 50 MHz | Worst setup slack (ns) | Fmax (MHz) | "
           "LEs |")
         w("| --- | --- | --- | --- | --- | --- | --- |")
-        for pl in ("0", "1"):
+        for pl, src in (("0", "main"), ("1", "pipelined"), ("1", "superseded")):
             for ml in ("0", "2"):
-                rr = [r for r in qrows if r["PLANT"] == pl and r["MUL_LAT"] == ml]
+                rr = [r for r in qrows if r["PLANT"] == pl and r["MUL_LAT"] == ml
+                      and r["source"] == src]
                 if not rr:
                     continue
                 sl = [float(r["worst_setup_slack"]) for r in rr]
                 fm = [r["fmax"] for r in rr if r["fmax"]]
                 le = [int(r["logic_elements"]) for r in rr]
-                w(f"| {'nonlinear' if pl == '1' else 'linear'} | {ml} | {len(rr)} | "
+                lab = {"main": "linear", "pipelined": "nonlinear (pipelined, current)",
+                       "superseded": "nonlinear, before pipelining (superseded)"}[src]
+                w(f"| {lab} | {ml} | {len(rr)} | "
                   f"{sum(1 for s in sl if s >= 0)} | {min(sl):+.3f} to {max(sl):+.3f} | "
                   + (f"{min(fm):.2f} to {max(fm):.2f}" if fm else "–") + f" | {min(le):,} to {max(le):,} |")
         w("")
