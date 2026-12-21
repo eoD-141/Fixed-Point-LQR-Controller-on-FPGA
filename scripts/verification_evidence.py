@@ -430,7 +430,7 @@ def run_case(c, work, img):
         final_rtl={"x": rtl["x"][-1], "u": rtl["u"][-1], "status": rtl["status"][-1]},
         final_twin={"x": tw["x"][-1], "u": tw["u"][-1], "status": tw["status"][-1]},
         final_phys=[float(v) for v in xr_rtl[-1]], sha256=_sha(rtl),
-        ss_theta_rms=float(np.sqrt(np.mean(xr_rtl[-1000:, 2] ** 2))),
+        ss_theta_rms=float(np.sqrt(np.mean((xr_rtl[-1000:, 2] - xr_end[2]) ** 2))),
     )
     ok_flags = (flags_seen & c["expect_flags"]) == c["expect_flags"]
     if c["expect"] == "exact":
@@ -551,6 +551,7 @@ def _group_plots(results, work, img):
     ax[1].set_ylim(0, 1.3)
     ax[1].set_yticks([0, 1], ["mismatch", "bit-exact"])
     ax[1].set_xlabel("controller word length W (bits)")
+    ax[1].set_xticks(range(8, 25, 2))
     ax[1].set_title("RTL vs twin, every tick and word")
     ax[1].legend(loc="upper center", ncol=2, fontsize=8)
     fig.tight_layout()
@@ -576,7 +577,7 @@ def _group_plots(results, work, img):
     plt.close(fig)
     # N_MAC x MUL_LAT cycles
     fig, ax = plt.subplots(figsize=(9, 3.4))
-    labels, vals, cols = [], [], []
+    labels, vals, cols, lats = [], [], [], []
     for pl, col in (("lin", C_RTL), ("nl", C_FL)):
         for nm in (1, 2, 3, 6, 12):
             for ml in (0, 1, 2):
@@ -585,13 +586,16 @@ def _group_plots(results, work, img):
                     labels.append(f"{'L' if pl == 'lin' else 'NL'} {nm}/{ml}")
                     vals.append((r["cycles_min"], r["cycles_max"]))
                     cols.append(col)
+                    lats.append(r["tick_latency_param"] + 1)
     xs = np.arange(len(labels))
     ax.bar(xs, [v[1] for v in vals], color=cols, alpha=0.35)
     ax.bar(xs, [v[0] for v in vals], color=cols)
+    ax.scatter(xs, lats, marker="_", s=300, color="k", label="TICK_LATENCY + 1 (RTL parameter)")
+    ax.legend(fontsize=8, loc="lower left")
     ax.set_xticks(xs, labels, rotation=70, fontsize=7)
     ax.set_ylabel("clock cycles per tick")
-    ax.set_title("Measured cycles per control tick (STEP → tick_done); light = max, dark = min."
-                 " Labels: plant N_MAC/MUL_LAT", fontsize=9)
+    ax.set_title("Measured cycles per control tick (STEP → tick_done), blue linear, orange "
+                 "nonlinear; labels: plant N_MAC/MUL_LAT", fontsize=9)
     fig.tight_layout()
     fig.savefig(img / "nmac_cycles.png", dpi=100)
     plt.close(fig)
@@ -1054,7 +1058,7 @@ def write_report(out, results, runs, sanity, qrows, meta):
          if "float_max_abs_omega" in r else "–"),
         ("Settled at end, RTL / float", lambda r: f"{'yes' if r['rtl_settled'] else 'no'} / "
          f"{'yes' if r['float_settled'] else 'no'}" if "rtl_settled" in r else "–"),
-        ("θ RMS, last 1 s (rad)", lambda r: _fmt_e(r.get("ss_theta_rms")))])
+        ("θ − θ_ref RMS, last 1 s (rad)", lambda r: _fmt_e(r.get("ss_theta_rms")))])
     w("*Settled* uses the word-length study's criterion: within 2 cm and 0.02 rad of the "
       "final reference at the last tick. ω is the state the plant format (±16 at WP = 32, "
       "FP = 27) limits first.")
@@ -1213,7 +1217,7 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("sudo apt install iverilog")
     w("pip install -r requirements.txt -r requirements-hmi.txt -r requirements-study.txt")
     w("python scripts/verification_evidence.py --jobs 4 --pytest     # this report")
-    w("python scripts/verification_evidence.py --jobs 4 --quick      # short runs, ~2 min")
+    w("python scripts/verification_evidence.py --jobs 4 --quick      # 1/5 of the ticks, faster")
     w("```")
     w("")
     w("Per-case numbers are in [cases.json](cases.json) (every case, including the raw final "

@@ -303,6 +303,7 @@ The CORDIC (`rtl/cordic_sincos.v`, `NC = 24` iterations, `FC = WP - 2 = 30`) onl
 | Plant error ≪ controller error | `tests/test_twin.py::test_plant_error_below_controller_error`, `tests/test_twin_nl.py::test_nl_plant_error_below_controller_error` | `fxp_study/baseline.csv` |
 | Timing and area, default | `quartus_sh -t build.tcl` | `docs/results/quartus_default.md` |
 | Timing and area, 48 configurations | `scripts/quartus_sweep.py` | `docs/results/quartus_sweep.md`, `quartus_sweep.csv` |
+| Every part, every kind of case: RTL = twin, flight vs float, STATUS flags, cycle counts, injected faults caught | `python scripts/verification_evidence.py --jobs 4 --pytest --hmi` | `docs/verification/README.md` |
 
 ---
 
