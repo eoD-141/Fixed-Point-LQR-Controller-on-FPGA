@@ -1,6 +1,6 @@
 # Quartus configuration sweep (DE10-Lite, 10M50DAF484C7G)
 
-Status: **run on 2026-12-11** on the project owner's Windows PC, Quartus Prime 25.1std.0 Lite (Build 1129), 48 full compiles: `python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1 --mul-lat 0 2`. Branch `feature/nonlinear-plant-fxp-study`, RTL as of `8d64ac6` (the run started at `58e66c0`; the later merge of `main` changed only `model/formats.py`, and the regenerated `lqr_params.vh` is byte-identical for every W). All 48 builds finished with status `ok`.
+Status: **run on 2026-12-11** on the project owner's Windows PC, Quartus Prime 25.1std.0 Lite (Build 1129), 48 full compiles: `python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 0 1 --mul-lat 0 2`. Branch `feature/nonlinear-plant-fxp-study`, RTL as of `6c5ae9e` (the run started at `60e7ba7`; the later merge of `main` changed only `model/formats.py`, and the regenerated `lqr_params.vh` is byte-identical for every W). All 48 builds finished with status `ok`.
 
 Parser check against real Quartus output: `W18_N2_M0_P0` (the repo defaults) reproduces the stand-alone default build in `quartus_default.md` exactly (5,391 LEs, 2,399 registers, 12 mult9, +1.074 ns), and the CSV rows for `W8_N2_M0_P1` and `W24_N12_M2_P1` were compared field by field with their `lqr_fpga.fit.summary` / `lqr_fpga.sta.summary` files. Real Quartus 25.1 summaries use the layout the fixtures assume, so no parser change was needed.
 
@@ -8,7 +8,7 @@ Parser check against real Quartus output: `W18_N2_M0_P0` (the repo defaults) rep
 
 ## Pipelined nonlinear plant (2026-12-21)
 
-Status: **run on 2026-12-21** on the project owner's Windows PC, Quartus Prime 25.1std.0 Lite (Build 1129), 24 full compiles of the nonlinear half of the grid, branch `feature/pipelined-nonlinear-plant` at `8a14961`:
+Status: **run on 2026-12-21** on the project owner's Windows PC, Quartus Prime 25.1std.0 Lite (Build 1129), 24 full compiles of the nonlinear half of the grid, branch `feature/pipelined-nonlinear-plant` at `8f6bd3b`:
 
     python scripts\quartus_sweep.py --W 8 12 16 18 20 24 --nmac 2 12 --plant 1 --mul-lat 0 2 --csv docs\results\quartus_sweep_pipelined.csv
 

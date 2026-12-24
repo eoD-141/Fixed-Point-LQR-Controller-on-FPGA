@@ -11,7 +11,7 @@ This report is the proof that each part of the design does what it claims. There
 
 ## Summary
 
-Run: 2026-12-21 16:46 UTC, commit `5eed87d`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
+Run: 2026-12-21 16:46 UTC, commit `1ef3af1`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
 
 | Evidence | Result |
 | --- | --- |
