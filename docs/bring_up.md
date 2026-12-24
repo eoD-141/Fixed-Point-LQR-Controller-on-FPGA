@@ -8,7 +8,7 @@ The drone is simulated inside the FPGA together with the controller, so the demo
 
 ![The demo's VGA picture during a flight: the drone tilts towards the red target, its path is drawn behind it, green bars show the two rotor thrusts](img/demo_vga_flight.png)
 
-*One VGA frame, as drawn by the Verilog in simulation (`scripts/demo_screenshots.py`): 0.42 s into a flight from (−0.75, −0.5) m to (0.75, 0.5) m.*
+*One VGA frame, as drawn by the Verilog in simulation (`scripts/demo_screenshots.py`): 0.5 s into a flight from (−0.75, −0.5) m to (0.75, 0.5) m.*
 
 ## What you need
 
@@ -60,7 +60,7 @@ Put **all switches down** before you load it. *Expected* right after:
 
 Do these in order; each one tests one more part.
 
-1. **Target.** SW3 up. The drone tilts, flies 0.75 m to the right and stops on the red cross. In simulation a move settles within 2 cm in about 2 s, then LEDR8 lights. HEX ends near `0.750`.
+1. **Target.** SW3 up. The drone tilts, flies 0.75 m to the right and stops on the red cross. In simulation this move settles within 2 cm in 1.9 s, and the longest one (1.5 m) in 2.5 s; then LEDR8 lights. HEX ends near `0.750`.
 2. **Climb.** SW5 up: 0.5 m higher. With SW2..SW0 = 001, HEX shows the height.
 3. **Kick.** Press KEY1. The hub flashes yellow for 20 ms (one or two frames), the drone rolls by about 0.2 rad and recovers. With SW7 up the same key is a downward gust.
 4. **Slow motion.** SW8 up, then KEY1: the same kick, ten times slower and easy to follow.
@@ -70,7 +70,9 @@ Do these in order; each one tests one more part.
 
 *Simulated frame: 0.5 s after a kick with the controller off.*
 
-LEDR2 (thrust limit) lights during most moves: the rotors do reach their limit, and that is normal. LEDR3 can light if you change targets in mid-flight; it means a state touched its number range (±16, usually the roll rate) for a moment. Changing targets or kicking in the middle of a steep turn can, rarely, tip the drone over for good: in simulation this happened in 1 of 1000 random sequences of 8 target changes, and in 2 of 1000 that also had kicks. All others ended within 1 mm of the last target. That is the limit of a controller designed on a linear model, not a fault; press KEY0.
+LEDR2 (thrust limit) lights on a roll kick: a rotor reaches its limit for a moment, and that is normal. A move from rest does not light it. With the controller on, LEDR0, LEDR1 and LEDR3 stayed off in 200 simulated random sequences of target changes and kicks.
+
+You can flip switches and kick at any time, also in mid-flight. The red cross jumps to the new target, but the reference the controller follows moves there at 1.5 m/s per axis. With a jump, a 1.5 m move asks for a tilt near 1 rad, outside the linear model the LQR is designed on, and a new command in such a turn could tip the drone over for good. In simulation, on the bit-exact twin, 1000 random sequences of 8 target changes and kicks all end within 0.1 mm of the last target with the moving reference, and never tilt beyond 0.63 rad; with a jumping reference 2 of the same 1000 lose the drone. [`tests/test_demo_flights.py`](../tests/test_demo_flights.py) flies the first 40 and those 2.
 
 ## Step 5: compare the board with the twin
 
@@ -174,6 +176,8 @@ No board was involved in any of this.
 | --- | --- |
 | Whole demo in simulation: power-up, targets, both kicks, controller off and on, slow motion, KEY0 ([`sim/test_demo.py`](../sim/test_demo.py)) | every tick equals the bit-exact twin, for the inputs the RTL used |
 | Same `selftest` code as step 5, over the simulated serial line, 100 ticks | passes |
+| Moving reference: at most 1.5 mm per tick, ends exactly on the target ([`sim/test_demo.py`](../sim/test_demo.py)) | every tick |
+| 40 random sequences of target changes and kicks on the twin ([`tests/test_demo_flights.py`](../tests/test_demo_flights.py)) | all end within 1 mm of the target |
 | PC and switches using the register bus in the same clock cycles | no access lost |
 | Contact bounce shorter than the debounce time | ignored |
 | VGA picture, 6 poses (upside down, several turns, off-screen) ([`sim/test_demo_vga.py`](../sim/test_demo_vga.py)) | all 307,200 pixels of each frame equal a separately written reference; sync widths match [1], Tables 3-9 and 3-10 |
@@ -185,7 +189,7 @@ Times are shortened in the simulation of the whole demo (tick every 200 clocks i
 
 `rtl/demo/de10lite_demo_top.v` wraps the unchanged `lqr_system` with the nonlinear drone (`PLANT = 1`).
 
-- `demo_ctrl.v` turns switch changes into register writes. The UART bridge cannot wait, so it always wins the bus and the board side retries.
+- `demo_ctrl.v` turns switch changes into register writes and moves the reference to a new target at 1.5 mm per tick and axis (`RAMP`). The UART bridge cannot wait, so it always wins the bus and the board side retries.
 - `demo_vga.v` draws the picture from one 50 MHz clock, without a PLL: pixels change every second clock (25 MHz). Rotation needs sin and cos once per frame (the project's CORDIC) and then only additions per pixel.
 - `demo_hex.v` shows signed decimals.
 - `MUL_LAT = 2` gives extra timing margin; results are identical for every setting.

@@ -72,6 +72,18 @@ class Recorder:
             assert (t["x"], t["u"]) == (x, u), f"tick {i}: RTL {t['x']} {t['u']} twin {x} {u}"
 
 
+RAMP = 12                       # demo_ctrl RAMP at FS = 13: 1.5 mm per tick
+
+
+def check_ramp(ticks, start=(0, 0)):
+    """The reference never moves more than RAMP per axis and tick, and only px and pz move."""
+    last = list(start)
+    for t in ticks:
+        assert t["xref"][2:] == [0] * 4
+        assert all(abs(a - b) <= RAMP for a, b in zip(t["xref"], last)), (last, t["xref"])
+        last = t["xref"][:2]
+
+
 async def press_kick(dut):
     dut.KEY.value = 0b01
     await ClockCycles(dut.MAX10_CLK1_50, 3 * DEB)
@@ -90,11 +102,10 @@ async def flight_from_the_switches(dut):
     px, pz, F = 3 << (f.FS - 2), 1 << (f.FS - 1), 1 << (f.FU - 2)
 
     dut.SW.value = SW_PX_P | SW_PZ_M
-    await rec.ticks(4)
-    assert rec.t[-1]["xref"] == [px, -pz, 0, 0, 0, 0] and rec.t[-1]["k"] == flat_k
+    await rec.ticks(12)
+    a, b = rec.t[-2]["xref"], rec.t[-1]["xref"]
+    assert [b[i] - a[i] for i in range(2)] == [RAMP, -RAMP] and rec.t[-1]["k"] == flat_k
     dut.SW.value = SW_PX_M | SW_PZ_P
-    await rec.ticks(4)
-    assert rec.t[-1]["xref"] == [-px, pz, 0, 0, 0, 0]
     await rec.ticks(150)
 
     n0 = len(rec.t)
@@ -119,8 +130,10 @@ async def flight_from_the_switches(dut):
     assert rec.t[-1]["k"] == [0] * 12 and rec.t[-1]["u"] == c.u_ff
     assert (int(dut.LEDR.value) >> 7) & 1, "controller-off LED"
     dut.SW.value = SW_PX_M | SW_PZ_P
-    await rec.ticks(300)
+    await rec.ticks(350)
     assert rec.t[-1]["k"] == flat_k
+    assert rec.t[-1]["xref"] == [-px, pz, 0, 0, 0, 0], "the reference arrives at the target"
+    check_ramp(rec.t)
     assert words(dut.u_shown, 2, f.W) in (rec.t[-1]["u"], rec.t[-2]["u"])
     rec.check_twin(c)
     # it is flying to the target (left and up), not just matching
@@ -283,7 +296,8 @@ async def key0_restarts(dut):
     assert words(dut.x_flat, 6, f.WP) == [0] * 6
     dut.KEY.value = 0b11
     await rec.ticks(40)
-    assert rec.t[-1]["xref"][0] == 3 << (f.FS - 2)
+    assert rec.t[0]["xref"] == [0] * 6 and rec.t[-1]["xref"][0] > 30 * RAMP
+    check_ramp(rec.t)
     rec.check_twin(c)
 
 
