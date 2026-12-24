@@ -10,6 +10,7 @@ results.xml
 quartus/db/
 quartus/incremental_db/
 quartus/output_files/
+quartus/output_files_demo/
 quartus/*.qws
 quartus/*.qdf
 quartus/*.rpt
