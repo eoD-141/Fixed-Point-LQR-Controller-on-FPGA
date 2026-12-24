@@ -2,7 +2,7 @@
 nonlinear twin end on the last target (docs/bring_up.md, step 4).
 
 This is a regression check, not a proof. LQR is designed on the linearised drone, and new
-commands in the middle of a steep turn can still tip it over: 2 of 1000 such random sequences did
+commands in the middle of a steep turn can still tip it over: 1 of 1000 such random sequences did
 with targets alone, and 2 of 1000 (other seeds) with 20-tick kicks as well. With 40-tick kicks
 it was 8 of 600, which is why a kick lasts 20."""
 import random

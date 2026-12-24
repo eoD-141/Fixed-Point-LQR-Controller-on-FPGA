@@ -70,7 +70,7 @@ Do these in order; each one tests one more part.
 
 *Simulated frame: 0.5 s after a kick with the controller off.*
 
-LEDR2 (thrust limit) lights during most moves: the rotors do reach their limit, and that is normal. LEDR3 can light if you change targets in mid-flight; it means a state touched its number range (±16, usually the roll rate) for a moment. Changing targets or kicking in the middle of a steep turn can, rarely, tip the drone over for good: in simulation this happened in 2 of 1000 random sequences of 8 target changes, and in 2 of 1000 that also had kicks. All others ended within 0.2 mm of the last target. That is the limit of a controller designed on a linear model, not a fault; press KEY0.
+LEDR2 (thrust limit) lights during most moves: the rotors do reach their limit, and that is normal. LEDR3 can light if you change targets in mid-flight; it means a state touched its number range (±16, usually the roll rate) for a moment. Changing targets or kicking in the middle of a steep turn can, rarely, tip the drone over for good: in simulation this happened in 1 of 1000 random sequences of 8 target changes, and in 2 of 1000 that also had kicks. All others ended within 1 mm of the last target. That is the limit of a controller designed on a linear model, not a fault; press KEY0.
 
 ## Step 5: compare the board with the twin
 
