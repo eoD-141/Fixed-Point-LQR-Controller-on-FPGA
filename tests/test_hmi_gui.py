@@ -1,4 +1,5 @@
 """HMI widgets and main window, headless (Plan 2, Tasks 3-4)."""
+import gc
 import os
 
 import pytest
@@ -7,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 pytest.importorskip("pyqtgraph")
 
+import pyqtgraph as pg                                  # noqa: E402
 from PySide6.QtCore import QPoint, QPointF, Qt          # noqa: E402
 from PySide6.QtTest import QTest                         # noqa: E402
 from PySide6.QtWidgets import QApplication               # noqa: E402
@@ -18,6 +20,24 @@ from model import formats, params                        # noqa: E402
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def close_plots(app):
+    """Empty every plot a test made, while Qt and Python are both fully alive.
+
+    PySide6 deletes the widgets that are left when Python exits one by one, in no useful order. A
+    plot item deleted that way can call back into Python code that is already gone: the tests
+    passed, then the process often died (segmentation fault, 0xC0000005 on Windows)."""
+    yield
+    for w in app.allWidgets():
+        if isinstance(w, pg.PlotWidget) and w.plotItem is not None:
+            w.close()
+        elif isinstance(w, pg.GraphicsLayoutWidget) and not w.closed:
+            for item in list(w.ci.items):
+                item.close()
+            w.close()
+    gc.collect()
 
 
 def test_drone_view_click_emits_target(app):
