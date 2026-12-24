@@ -1,0 +1,277 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,tikz,cite,microtype}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\input{numbers}
+\input{tables}
+\newcommand{\Kq}{K_{\mathrm q}}
+\newcommand{\Acl}{A_{\mathrm{cl}}}
+\hypersetup{pdftitle={Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor},pdfauthor={Eyad}}
+\hyphenation{quad-rotor}
+
+\begin{document}
+\title{Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor}
+\author{\IEEEauthorblockN{Eyad}
+\IEEEauthorblockA{Independent project\\
+\url{https://github.com/eoD-141/Fixed-Point-LQR-Controller-on-FPGA}}}
+\maketitle
+
+\begin{abstract}
+Choosing the word length of a fixed-point controller is usually a matter of margin: pick a width that is clearly enough. This paper measures what each bit buys in one concrete design, a linear-quadratic regulator (LQR) for a planar quadrotor written in Verilog for an Intel MAX~10 FPGA and sampled at 1\,kHz. A bit-exact software twin of the hardware is swept from 8 to 24 bits against a floating-point reference. The loop settles from \minWNearLin{} bits with round-to-nearest and from \minWTruncLin{} with truncation, and at 18 bits the worst RMS position error is $\worstEighteen$\,m. Rounding of the measured state is the largest error source; rounding of the gains is almost irrelevant. The extra error of truncation is a constant offset of about \biasLsb{} state LSB that follows from two gains in closed form. The standard white-noise model of rounding, in contrast, underestimates the round-to-nearest error by a factor of \noiseRatioTwelve{} at 12 bits. The cause is oversampling: the position moves by far less than one LSB per sample, so successive rounding errors are nearly equal. A one-line formula predicts this correlation from the movement per sample to within \lagGapMax{} with no fitted parameter. All results come from simulation and FPGA timing analysis; the design has not been run on a board.
+\end{abstract}
+
+\section{Introduction}
+
+A state-feedback controller is a small computation. An LQR law for a six-state, two-input plant is twelve multiplications per sample, which a low-cost FPGA finishes in well under a microsecond. The open design question is how many bits those multiplications need, and where the bits should go.
+
+The theory is mature. Rounding is commonly modeled as additive, uniform, white noise~\cite{widrow1996,widrow2008}, and Sripad and Snyder gave the exact condition for that model to hold~\cite{sripad1977}. Moroney, Willsky and Houpt studied coefficient word length~\cite{moroney1980} and round-off noise~\cite{moroney1983} in digital LQG compensators. Middleton and Goodwin showed that delta operators often have better finite-word-length behavior than shift operators~\cite{middleton1986}. Delchamps proved that feedback of a quantized state cannot drive an unstable plant to zero, and that the resulting motion can differ substantially from a signal-plus-noise prediction~\cite{delchamps1990}.
+
+This paper applies these ideas to one complete, reproducible design and checks each against bit-exact simulation. It answers four questions:
+\begin{enumerate}
+\item How does closed-loop error depend on word length and rounding mode (Section~\ref{sec:sweep})?
+\item Which rounding operation causes the error (Section~\ref{sec:sources})?
+\item When does the white-noise model predict it, and why does it fail otherwise (Section~\ref{sec:noise})?
+\item What does the loop do at rest, and are the fraction bits well placed (Sections~\ref{sec:rest} and~\ref{sec:qpoint})?
+\end{enumerate}
+The individual tools are standard. The contribution is the measured case study, together with a simple check, movement per sample in LSBs, that tells a designer whether the white-noise model can be trusted at a given sample rate.
+
+\section{System Under Study}
+
+\subsection{Plant and control law}
+The plant is a quadrotor restricted to a vertical plane, with state $x=[p_x,p_z,\theta,v_x,v_z,\omega]^\top$ and two thrusts $u=[F_1,F_2]^\top$:
+\begin{equation}
+\begin{aligned}
+m\ddot p_x &= -(F_1+F_2)\sin\theta,\quad
+m\ddot p_z = (F_1+F_2)\cos\theta-mg,\\
+I\ddot\theta &= L(F_1-F_2).
+\end{aligned}
+\label{eq:plant}
+\end{equation}
+The parameters describe a 27\,g Crazyflie~2.0: mass from the manufacturer's datasheet~\cite{bitcraze}, inertia and maximum thrust from F\"orster's identification~\cite{forster2015}. Linearizing at hover and discretizing with a zero-order hold at $T_s=1$\,ms gives $(A_d,B_d)$. The LQR gain $K$ uses diagonal weights set from the largest acceptable deviation of each variable (for example 0.20\,m in position and 0.10\,N in thrust). The controller computes
+\begin{equation}
+u=\operatorname{clamp}\bigl(u_{\mathrm{ff}}-K(x-x_{\mathrm{ref}}),\,0,\,F_{\max}\bigr),
+\label{eq:law}
+\end{equation}
+with hover feed-forward $u_{\mathrm{ff}}=mg/2=\uHover$\,N per rotor. It has full state measurement, no observer and no integrator.
+
+\subsection{Fixed-point implementation}
+Fig.~\ref{fig:loop} shows where the controller loses information. There are three quantizers: the gains are stored with $F_K$ fraction bits, the measured state is rounded to $F_S$ bits, and the output $v=\Kq e$ is rounded to $F_U$ bits. The products are accumulated exactly and rounded once. Every narrowing saturates instead of wrapping.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Latex,font=\footnotesize,node distance=5mm,
+ b/.style={draw,minimum height=6.5mm,inner xsep=4pt},q/.style={b,fill=blue!12}]
+\node[b,align=center] (pl) {Plant\\32-bit};
+\node[q,right=7mm of pl] (qs) {$Q_S$};
+\node[draw,circle,inner sep=1.5pt,right=6mm of qs] (s) {$-$};
+\node[q,right=6mm of s] (k) {$\Kq$};
+\node[q,right=5mm of k] (qu) {$Q_U$};
+\node[b,below=7mm of $(s)!0.5!(k)$] (c) {$\operatorname{clamp}(u_{\mathrm{ff}}-v)$};
+\draw[->] (pl)--node[above]{$x$}(qs); \draw[->] (qs)--(s); \draw[->] (s)--node[above]{$e$}(k);
+\draw[->] (k)--(qu); \draw[->] ($(s)+(0,7mm)$) node[above]{$x_{\mathrm{ref}}$}--(s);
+\draw[->] (qu.east)-- ++(4mm,0) |- node[pos=0.25,right]{$v$}(c.east);
+\draw[->] (c.west)-| node[pos=0.25,above]{$u$}(pl.south);
+\end{tikzpicture}
+\caption{The closed loop. The three shaded blocks are the quantizers of the controller: measured state ($Q_S$), stored gains ($\Kq$) and output ($Q_U$).}
+\label{fig:loop}
+\end{figure}
+
+All controller words have the same length $W$, but each signal class has its own binary point (Table~\ref{tab:formats}). The point is set by a range analysis: the largest magnitude seen in simulated 1\,m steps and thrust kicks, times two for headroom, must fit. Both round-to-nearest (ties toward $+\infty$) and truncation (floor) are supported. The plant is computed on the same chip with 32-bit words, so that its own rounding does not mask the controller's. With a floating-point controller driving this plant, the RMS position error is at most $\plantBase$\,m, or \plantBasePct\% of the 18-bit controller error in the same scenario.
+
+\begin{table}[t]
+\caption{Signal formats. Q18.$F$ is an 18-bit signed word with $F$ fraction bits.}
+\label{tab:formats}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Class & Max. & $W=18$ & Range & LSB & $F$ \\
+\midrule
+\tabFormats
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Method}
+The arithmetic is defined by an integer model in Python, the \emph{twin}, and implemented in Verilog. RTL co-simulation compared the two on every tick of a closed-loop run for each $W$ from 8 to 24, on both plants and in both rounding modes, and found no mismatch. Statements about the twin therefore carry over to the Verilog.
+
+Each run is compared with a double-precision simulation of the same plant and the same discretization. The metric is the RMS over the run of the distance between the two positions. Four scenarios of 4\,s are used: recovery from an offset of 0.1\,m and 0.1\,rad (\emph{hover offset}), a 1\,m step in both axes, a 20\,ms differential thrust \emph{kick}, and recovery from a 1\,rad tilt (\emph{large angle}). Each runs on the linear plant and on the nonlinear plant~\eqref{eq:plant}. A 3\,m step was also simulated and is excluded here: on the nonlinear plant the floating-point loop itself fails (the vehicle flips), and on the linear plant the state leaves the plant's own number range. A run counts as \emph{settled} if it ends within 2\,cm and 0.02\,rad of the target.
+
+\section{Error Versus Word Length}
+\label{sec:sweep}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/wordlength}
+\caption{RMS position error against the floating-point loop. Truncation follows a factor of two per bit; round-to-nearest starts lower and falls faster.}
+\label{fig:wordlength}
+\end{figure*}
+
+Fig.~\ref{fig:wordlength} shows the sweep. No run in the four scenarios became unbounded, even at 8 bits. With round-to-nearest the linear loop settles from \minWNearLin{} bits, depending on the scenario, and the nonlinear loop from \minWNearNonlin{}. Truncation needs \minWTruncLin{} bits in every case. At $W=18$ the worst RMS error over the eight runs is $\worstEighteen$\,m with round-to-nearest and $\worstEighteenTrunc$\,m with truncation.
+
+The two modes scale differently. Fitted over $W=8$ to 20, truncation error falls by a factor of \slopeTruncMin{} to \slopeTruncMax{} per bit, as expected if error is proportional to the LSB. Round-to-nearest falls by \slopeNearMin{} to \slopeNearMax{} per bit, which is faster than the LSB shrinks. The price of truncation is therefore not a fixed number of bits. Averaged geometrically over the eight runs, truncation is \truncRatioTwelve{} times worse at $W=12$ (equivalent to \truncBitsTwelve{} bits at a factor of two per bit), \truncRatioEighteen{} times worse at $W=18$ (\truncBitsEighteen{} bits) and \truncRatioTwenty{} times worse at $W=20$ (\truncBitsTwenty{} bits). Section~\ref{sec:noise} offers an explanation for both slopes. Above 20 bits the nearest curves flatten as they approach the rounding of the 32-bit plant.
+
+At $W=8$ the nonlinear plant has an additional error: the quantized feed-forward no longer balances gravity, and this alone lets the vehicle sag by \ffSagCm{}\,cm. The linear plant subtracts the same quantized value and does not show it.
+
+\section{Which Quantizer Matters}
+\label{sec:sources}
+
+To attribute the error, the floating-point loop was run with one quantizer switched on at a time, using the exact rounding of the twin. This was done on the linear plant. With all three on, it reproduces the twin to within \emuTruncPct\% under truncation, wherever the error is at least 100 times the plant's own. Under round-to-nearest the ratio ranges from \emuNearMin{} to \emuNearMax{}. The loop is then sensitive to single rounding decisions, so individual values scatter by about a factor of two. For that reason a source is called dominant only if it exceeds the next one at least twofold.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/sources}
+\caption{Error with one quantizer active at a time (linear plant, round-to-nearest). Rounding the measured state accounts for most of the total at practical word lengths.}
+\label{fig:sources}
+\end{figure*}
+
+\subsection{The measured state dominates}
+Fig.~\ref{fig:sources} shows the round-to-nearest case. State rounding dominates in \domStateNear{} of \domTotal{} combinations of $W$ and scenario, output rounding in \domOutNear{}, gain rounding in none; \domNoneNear{} have no clear winner. For $W\le12$, where error matters most, the state dominates in \domStateLowNear{} of \domTotalLow{}. Under truncation the counts are \domStateTrunc{}, \domOutTrunc{}, none and \domNoneTrunc{}, with \domStateLowTrunc{} of \domTotalLow{} for $W\le12$.
+
+The formats explain the ranking. The state must cover $\pm16$ because the angular rate is large, and position shares that format, so its LSB is $2^{-13}$\,m at 18 bits. This is the coarsest of the three grids, and it is the one applied to the quantity being controlled.
+
+The sources do not simply add. In the truncated kick, which starts exactly at the target, state and output rounding acting alone sum to at most \kickSumPct\% of the error they cause together (for $W\le23$). Single-source runs rank the causes; they are not an error budget.
+
+\subsection{The gains barely matter}
+Table~\ref{tab:gain} shows the effect of rounding $K$ alone, computed from the closed-loop matrix $A_d-B_d\Kq$. At 8 bits the worst gain is wrong by \KerrPct\%, yet no pole moves by more than \poleShift{} and the LQR cost rises by \costPct\%. The spectral radius stays at \rhoWorst{} throughout. Removing a fraction bit from the gains also costs almost nothing in the full loop (Section~\ref{sec:qpoint}).
+
+\begin{table}[t]
+\caption{Effect of gain rounding alone. $\rho$ is the spectral radius (\rhoFloat{} unrounded); cost is relative to the optimum.}
+\label{tab:gain}
+\centering\footnotesize
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$W$ & Max. gain error (\%) & $\rho$ & Pole shift & Cost increase \\
+\midrule
+\tabGain
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Does the Noise Model Hold?}
+\label{sec:noise}
+
+\subsection{Model}
+Replace each signal quantizer by an additive error with mean $\mu$ and variance $\sigma^2$. For a step $q$ much coarser than the grid of its input, rounding to nearest has $\mu\approx0$, truncation has $\mu\approx-q/2$, and both have $\sigma^2\approx q^2/12$. (The computation uses the exact expressions for a finite input grid.) The deviation $\delta$ from a floating-point loop with the same $\Kq$ then obeys
+\begin{equation}
+\delta_{k+1}=\Acl\,\delta_k-B_d\,(\Kq\,e_{S,k}+e_{U,k}),\qquad \Acl=A_d-B_d\Kq .
+\label{eq:dev}
+\end{equation}
+If the errors are also \emph{white}, the mean and covariance of $\delta$ are
+\begin{align}
+\bar\delta&=-(I-\Acl)^{-1}B_d(\Kq\mu_S+\mu_U),\label{eq:mean}\\
+P&=\Acl P\Acl^\top+B_d\bigl(\Kq\Sigma_S\Kq^\top+\Sigma_U\bigr)B_d^\top .\label{eq:lyap}
+\end{align}
+To test this, the twin was held at hover for 30\,s and excited by white Gaussian thrust noise of 0.05\,N per rotor. The first 2\,s were discarded. The experiment was repeated with \nSeeds{} further noise seeds.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/noise}
+\caption{Measured RMS position deviation divided by the noise-model prediction. Bars span \nSeeds{} further noise seeds. The model fits truncation at every word length but is optimistic for round-to-nearest below about 19 bits. At 23 and 24 bits plant rounding, which the model omits, becomes visible.}
+\label{fig:noise}
+\end{figure}
+
+\subsection{Truncation is a predictable offset}
+Fig.~\ref{fig:noise} shows that the model describes truncation well: over all seeds and word lengths, measured over predicted RMS lies between \seedTruncMin{} and \seedTruncMax{}, and within \seedTruncHiPct\% of one for $W\ge14$. The error is almost entirely the mean~\eqref{eq:mean}. For the vertical axis it has a closed form. In steady state the thrust correction must vanish, so $k_{p}(\bar\delta_{p_z}+\mu_S)+k_{v}\mu_S+\mu_U=0$, and
+\begin{equation}
+\bar\delta_{p_z}=\frac{q_S}{2}\Bigl(1+\frac{k_{v}}{k_{p}}\Bigr)+\frac{q_U}{2k_{p}},
+\label{eq:bias}
+\end{equation}
+where $k_{p}=\kPz$ and $k_{v}=\kVz$ are the gains from $p_z$ and $v_z$ to thrust. Since $q_U=q_S/8$ in this design, the offset is \biasLsb{} state LSB at every word length. It halves with each bit, which is the slope of the truncation curves in Fig.~\ref{fig:wordlength}. Round-to-nearest removes the offset at the cost of one addition per rounding.
+
+\subsection{Round-to-nearest defeats the white-noise assumption}
+For round-to-nearest the same model is badly optimistic at small $W$. The measured RMS is \noiseRatioTwelve{} times the prediction at $W=12$ (\seedTwelveMin{} to \seedTwelveMax{} over the further seeds) and \noiseRatioEighteen{} times at $W=18$ (\seedEighteenMin{} to \seedEighteenMax{}). At $W=20$ it agrees (\seedTwentyMin{} to \seedTwentyMax{}).
+
+The size of the errors is not the problem. For $W\ge14$ their standard deviation is \stdRatioMin{} to \stdRatioMax{} times $q/\sqrt{12}$ for every state. A common test for the additive model, that the standard deviation at the quantizer input be at least one LSB~\cite[Ch.~17]{widrow2008}, is also met from $W=14$. At $W=18$ the smallest such ratio is \busyEighteen{}. That test concerns the distribution of a single error, however. Whiteness is a separate requirement, and the same chapter notes that it depends on the autocorrelation of the quantizer input. At $W=18$ the lag-1 autocorrelation of the $p_x$ rounding error is \lagEighteen{}, and at $W=12$ it is \lagTwelve{}: consecutive errors are practically the same number.
+
+\subsection{A test based on movement per sample}
+This correlation can be predicted. Write the rounding error as its Fourier series in the input, and let the input move between samples by a Gaussian step with standard deviation $s$, measured in LSBs. If the position within an LSB is uniform and independent of that step, the cross terms vanish and
+\begin{equation}
+r_1(s)=\frac{6}{\pi^2}\sum_{k=1}^{\infty}\frac{1}{k^2}\,e^{-2\pi^2k^2s^2} .
+\label{eq:lag}
+\end{equation}
+This is a standard characteristic-function argument applied to the increment; \cite{sripad1977} treats the general conditions for uniform and white error. Fig.~\ref{fig:lag} compares it with the measured autocorrelation of all six states, both rounding modes and all $W\ge14$. The largest difference over the \lagPoints{} points is \lagGapMax{}, with nothing fitted.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/lag1}
+\caption{Lag-1 autocorrelation of the rounding error against movement per sample, for all six states and $W\ge14$. States that move by more than 10 LSB per sample are off the right edge, with autocorrelation near zero.}
+\label{fig:lag}
+\end{figure}
+
+Equation~\eqref{eq:lag} falls below 0.5 at $s=\moveHalf$ and below 0.05 at $s=\moveWhite$. As a rule of thumb, rounding error is close to white once the signal moves by more than about a third of an LSB per sample. The position $p_x$ moves by \moveTwelve{} LSB at $W=12$ and \moveEighteen{} LSB at $W=18$ under this excitation. Slowly varying error lies inside the loop's bandwidth and is not averaged out, so its effect is far larger than~\eqref{eq:lyap} predicts. Each added bit doubles $s$ as well as halving $q$. The error shrinks and also whitens, which is consistent with round-to-nearest improving by more than a factor of two per bit.
+
+The same argument carries a warning about sample rate. For a smooth signal such as position, sampling faster reduces the movement per sample in proportion, so at a fixed word length it makes the white-noise model less reliable, not more. Only $T_s=1$\,ms was simulated here, so this remains a prediction of~\eqref{eq:lag}.
+
+\section{Behavior at Rest}
+\label{sec:rest}
+
+With no excitation the noise model does not apply, because the inputs stop moving. The loop was left alone for 12\,s after a hover offset, and the last 4\,s were analyzed for both plants at every $W$ (Fig.~\ref{fig:limit}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/limitcycle}
+\caption{The loop at rest at $W=12$ (linear plant), in units of the state LSB. Truncation parks the height one LSB off; with round-to-nearest the height drifts slowly and the tilt oscillates, both by about one LSB.}
+\label{fig:limit}
+\end{figure}
+
+With truncation the height stops one state LSB above the target, to within 1\%, in \oneLsb{} of \oneLsbTotal{} cases. The two exceptions are both at $W=24$, where the controller LSB is closest to the resolution of the plant. This explains a detail of the previous section. At small $W$ the noise experiment also sits near this one-LSB dead band, and the predicted \biasLsb{} LSB happens to be close to it. The good agreement of the offset at small $W$ (worst gap \biasGapPct\%) is thus partly a coincidence of these gains; from $W=14$ on, it is the model that is right.
+
+With round-to-nearest the loop enters a limit cycle, a well-known effect of rounding in recursive digital filters~\cite{parker1971}. Here the controller has no memory and the plant closes the recursion. The tilt oscillates by \ppMin{} to \ppMax{} LSB peak to peak with a period of \perMin{} to \perMax{}\,s. The picture is the one described for quantized feedback in~\cite{delchamps1990}: the state does not converge to the target but stays in a neighborhood of it, here with a size set by the LSB. The amplitude in LSBs is nearly constant, so each bit halves it in physical units. It also explains the minimum word length: the loop settles once a cycle of about one LSB fits inside the 2\,cm and 0.02\,rad tolerance.
+
+\section{Placement of the Binary Point}
+\label{sec:qpoint}
+
+Finally, one signal class at a time was given more or fewer fraction bits at constant $W$, trading range for resolution. Table~\ref{tab:qpoint} lists the worst error over the four scenarios and both plants. The shifted formats were also built in Verilog and matched the twin.
+
+\begin{table}[t]
+\caption{Worst RMS error (m) when one class gets $\Delta F$ extra fraction bits. $^{\ast}$A signal saturated in at least one run.}
+\label{tab:qpoint}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Class & $\Delta F$ & $W=12$ & $W=18$ \\
+\midrule
+\tabQpoint
+\bottomrule
+\end{tabular}
+\end{table}
+
+The state format is the critical one. One fraction bit fewer costs a factor of \qFSlossTwelve{} to \qFSlossEighteen{}. One more clips the angular rate in the large-angle runs, and at $W=18$ it raises the worst error \qFSclipEighteen{} times. This clipping sets no status flag in the hardware, so it would be silent in operation. The gain and thrust formats are insensitive. The best shift without saturation, one more thrust bit, improves the worst error by factors of only \qFUgainTwelve{} and \qFUgainEighteen{}, well within the scatter noted in Section~\ref{sec:sources}. The factor-of-two headroom therefore costs nothing measurable in the gain and thrust formats, and in the state format it is needed.
+
+A better use of effort would be to split the state class. Position and angular rate share a format although only the rate needs $\pm16$. Giving position its own binary point would refine the dominant quantizer without a wider multiplier. The six runs that do not clip at $W=18$ hint at the gain: with one more state fraction bit their error falls by a factor of \qFSunclipped{} (geometric mean). A split format was not tested.
+
+\section{Hardware Cost}
+
+\begin{table}[t]
+\caption{Quartus results for the complete system (controller, on-chip plant and interface), two multiply-accumulate units. Slack in ns at 50\,MHz, slow 85\,$^\circ$C corner; Mult.\ counts 9-bit elements.}
+\label{tab:quartus}
+\centering\footnotesize
+\begin{tabular}{@{}ccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Linear plant} & \multicolumn{3}{c}{Nonlinear plant}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+$W$ & LEs & Mult. & Slack & LEs & Mult. & Slack\\
+\midrule
+\tabQuartus
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:quartus} gives post-fit results from Quartus Prime Lite 25.1 for the MAX~10 10M50DAF484C7G. The totals include the 32-bit plant, which does not depend on $W$. The step in cost is at the multiplier: up to 18 bits a product fits one embedded $18\times18$ multiplier, and at 20 bits the count rises from 12 to 22 elements. Since 18 bits is already far more accurate than the tolerance requires, it is the natural default: it is the widest word before the multiplier cost jumps. That build uses \qLE{} logic elements and meets 50\,MHz with \qSlack{}\,ns of slack ($f_{\max}=\qFmax$\,MHz).
+
+\section{Limitations}
+
+No part of this work ran on physical hardware; the evidence is RTL simulation, a bit-exact model and static timing analysis. The controller sees the true state, whereas in a real vehicle sensor noise would be added. Such noise could act as dither and whiten the rounding error, which would help the model of Section~\ref{sec:noise}. The single-source runs and the noise model cover the linear plant only. One plant, one set of LQR weights and one sample rate were studied, so the word lengths found here are not general recommendations. The mechanisms in~\eqref{eq:bias} and~\eqref{eq:lag} do not depend on those choices, though their numerical values do.
+
+\section{Conclusion}
+
+For this 1\,kHz quadrotor LQR, about 11 bits are enough to settle within 2\,cm, and 18 bits leave a worst RMS error of $\worstEighteen$\,m with the same multiplier count as 12 bits. Three practical points follow. First, spend bits on the measured state, not on the gains. Second, round to nearest: truncation adds a constant offset of almost one state LSB, which a loop without integral action cannot remove. Third, before trusting a white-noise estimate of round-off error, check how far each signal moves per sample. Below about a third of an LSB the errors are correlated, and the estimate can be optimistic by an order of magnitude.
+
+\section*{Data, Code and Acknowledgment}
+Source code, raw data and scripts are public at the address on the first page; \texttt{scripts/paper\_assets.py} generates the measured values, tables and plots of this paper. The implementation, analysis and text were produced with the assistance of Claude, an AI model by Anthropic.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+\end{document}
