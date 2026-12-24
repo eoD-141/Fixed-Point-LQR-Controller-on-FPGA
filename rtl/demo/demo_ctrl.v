@@ -16,12 +16,17 @@
 // Jobs, in priority order, one at a time:
 //   MODE  slow switch changed (or reset): CTRL = RUN or 0
 //   TICK  after every tick: re-arm DIST[0..1] while a kick lasts (DIST acts for one tick),
-//         then read U[0..1] for the display
+//         read U[0..1] for the display; then, if a switch changed (or reset), write K, XREF and
+//         COMMIT and clear STATUS, or, while the reference is still moving, XREF and COMMIT.
+//         All shadow writes happen here, right after a tick, so they are complete long before
+//         the next one copies them (register map, "Shadowing").
 //   STEP  slow-motion timer expired: CTRL = STEP
 //   KICK  key pressed: clear the sticky STATUS flags, start the kick at the next tick
-//   CFG   target or controller switch changed (or reset): K, XREF, COMMIT, clear STATUS.
-//         Held off for two ticks after a COMMIT, so a pending set is never half overwritten
-//         (register map, "Shadowing").
+//
+// Reference ramp: XREF does not jump to a new target, it moves there by at most RAMP per axis
+// and tick (1.5 m/s). A jump of 1.5 m makes the LQR ask for a tilt of about 1 rad, far outside
+// the linear model it is designed on; a new command in such a turn can tip the drone over for
+// good (tests/test_demo_flights.py). tgt_px / tgt_pz are the final target, for the display.
 // The PC can use the bus at any time; the last write wins. rst: synchronous, active high.
 // Verilog-2001.
 `include "lqr_params.vh"
@@ -31,7 +36,8 @@ module demo_ctrl #(
     parameter FU         = `LQR_FU,
     parameter DEB        = 500000,      // 10 ms at 50 MHz
     parameter SLOW_DIV   = 500000,      // slow motion: 10 ms per 1 ms tick (10x slower)
-    parameter KICK_TICKS = 20
+    parameter KICK_TICKS = 20,
+    parameter RAMP       = (3 << (FS - 1)) / 1000   // 1.5 mm per tick, frac FS
 ) (
     input               clk,
     input               rst,
@@ -46,8 +52,8 @@ module demo_ctrl #(
     output reg [31:0]   wdata,
     input      [31:0]   rdata,
     // display taps
-    output reg signed [W-1:0] xref_px,
-    output reg signed [W-1:0] xref_pz,
+    output reg signed [W-1:0] tgt_px,
+    output reg signed [W-1:0] tgt_pz,
     output reg [2*W-1:0] u_flat,
     output              kick_on,
     output              slow,
@@ -89,25 +95,35 @@ module demo_ctrl #(
 
     // ---------------------------------------------------------------- requests
     localparam [2:0] J_IDLE = 3'd0, J_MODE = 3'd1, J_TICK = 3'd2, J_STEP = 3'd3,
-                     J_KICK = 3'd4, J_CFG = 3'd5;
+                     J_KICK = 3'd4;
     reg [2:0]  job;
     reg [4:0]  idx;                     // step within the job
     reg        capt, capt_i;            // a read was granted last cycle; element
-    reg        mode_req, tick_req, step_req, kick_req, cfg_req;
+    reg        mode_req, tick_req, step_req, kick_req, cfg_req, cfg_now;
     reg        slow_q, key_q;
     reg [4:0]  cfg_q;
-    reg [1:0]  hold;                    // ticks to wait before shadow writes are safe again
+    reg signed [W-1:0] ref_px, ref_pz;  // moving reference
     reg [31:0] slow_cnt;
     reg [15:0] kick_left;
     assign kick_on = (kick_left != 16'd0);
 
     assign req = (job != J_IDLE);
-    assign wr  = !((job == J_TICK) && (idx >= 5'd2));
-    wire   last = (job == J_CFG)  ? (idx == 5'd19) :
-                  (job == J_TICK) ? (idx == 5'd3)  : 1'b1;
+    // TICK steps: 0-1 DIST, 2-3 read U, 4-15 K, 16-21 XREF, 22 COMMIT, 23 clear STATUS
+    localparam [4:0] T_U = 5'd2, T_K = 5'd4, T_XREF = 5'd16, T_COMMIT = 5'd22, T_STATUS = 5'd23;
+    assign wr  = !((job == J_TICK) && (idx == T_U || idx == T_U + 5'd1));
+    wire   moving = (ref_px != tgt_px) || (ref_pz != tgt_pz);
+    wire [4:0] k_i = idx - T_K;
+    wire [4:0] r_i = idx - T_XREF;
 
-    wire [4:0] k_i = idx;               // CFG steps 0..11: K
-    wire [4:0] r_i = idx - 5'd12;       // CFG steps 12..17: XREF
+    // one ramp step towards the target
+    function signed [W-1:0] ramp;
+        input signed [W-1:0] v, target;
+        reg   signed [W:0]   d;
+        begin
+            d    = target - v;
+            ramp = (d > RAMP) ? v + RAMP : (d < -RAMP) ? v - RAMP : target;
+        end
+    endfunction
 
     always @* begin
         addr  = A_CTRL;
@@ -116,20 +132,19 @@ module demo_ctrl #(
             J_MODE: wdata = slow ? 32'd0 : CTRL_RUN;
             J_STEP: wdata = CTRL_STEP;
             J_KICK: begin addr = A_STATUS; wdata = 32'h1F; end
-            J_TICK: case (idx[1:0])
-                2'd0:    begin addr = A_DIST;        wdata = gust ? sx(KFN) : sx(KF); end
-                2'd1:    begin addr = A_DIST + 8'd1; wdata = sx(KFN); end
-                2'd2:    addr = A_U;
-                default: addr = A_U + 8'd1;
-            endcase
-            J_CFG:
-                if (idx < 5'd12) begin
+            J_TICK:
+                if (idx < T_U) begin
+                    addr  = A_DIST + {7'd0, idx[0]};
+                    wdata = (idx[0] || gust) ? sx(KFN) : sx(KF);
+                end else if (idx < T_K)
+                    addr  = A_U + {7'd0, idx[0]};
+                else if (idx < T_XREF) begin
                     addr  = A_K + {3'd0, k_i};
                     wdata = ctl_off ? 32'd0 : sx(K_DEF[k_i*W +: W]);
-                end else if (idx < 5'd18) begin
+                end else if (idx < T_COMMIT) begin
                     addr  = A_XREF + {3'd0, r_i};
-                    wdata = (r_i == 5'd0) ? sx(xref_px) : (r_i == 5'd1) ? sx(xref_pz) : 32'd0;
-                end else if (idx == 5'd18) begin
+                    wdata = (r_i == 5'd0) ? sx(ref_px) : (r_i == 5'd1) ? sx(ref_pz) : 32'd0;
+                end else if (idx == T_COMMIT) begin
                     addr  = A_COMMIT;
                     wdata = 32'd1;
                 end else begin
@@ -161,16 +176,16 @@ module demo_ctrl #(
             slow_q     <= 1'b0;
             key_q      <= 1'b0;
             cfg_q      <= 5'd0;
-            hold       <= 2'd0;
+            cfg_now    <= 1'b0;
+            ref_px     <= {W{1'b0}};
+            ref_pz     <= {W{1'b0}};
             slow_cnt   <= 32'd0;
             kick_left  <= 16'd0;
-            xref_px    <= {W{1'b0}};
-            xref_pz    <= {W{1'b0}};
+            tgt_px     <= {W{1'b0}};
+            tgt_pz     <= {W{1'b0}};
             u_flat     <= {2*W{1'b0}};
             target_new <= 1'b0;
         end else begin
-            target_new <= 1'b0;
-
             // one job at a time; a step completes when the bus is granted
             capt   <= req && gnt && !wr;
             capt_i <= idx[0];
@@ -185,7 +200,7 @@ module demo_ctrl #(
                     job <= J_TICK;
                     tick_req <= 1'b0;
                     if (kick_on) kick_left <= kick_left - 16'd1;
-                    else         idx <= 5'd2;           // no kick: only read U
+                    else         idx <= T_U;           // no kick: only read U
                 end else if (step_req) begin
                     job <= J_STEP;
                     step_req <= 1'b0;
@@ -193,24 +208,26 @@ module demo_ctrl #(
                     job <= J_KICK;
                     kick_req  <= 1'b0;
                     kick_left <= KICK_TICKS;
-                end else if (cfg_req && hold == 2'd0) begin
-                    job <= J_CFG;
-                    cfg_req <= 1'b0;
-                    xref_px <= (tsel[1:0] == 2'b01) ? PX_T : (tsel[1:0] == 2'b10) ? -PX_T : {W{1'b0}};
-                    xref_pz <= (tsel[3:2] == 2'b01) ? PZ_T : (tsel[3:2] == 2'b10) ? -PZ_T : {W{1'b0}};
-                    target_new <= 1'b1;
                 end
             end else if (gnt) begin
-                if (job == J_CFG && idx == 5'd18) hold <= 2'd2;
-                if (last) job <= J_IDLE;
-                else      idx <= idx + 5'd1;
+                if (job != J_TICK) job <= J_IDLE;
+                else if (idx == T_U + 5'd1) begin
+                    ref_px  <= ramp(ref_px, tgt_px);
+                    ref_pz  <= ramp(ref_pz, tgt_pz);
+                    cfg_now <= cfg_req;
+                    cfg_req <= 1'b0;
+                    if (cfg_req)     idx <= T_K;
+                    else if (moving) idx <= T_XREF;
+                    else             job <= J_IDLE;
+                end
+                else if (idx == T_XREF + 5'd1 && !cfg_now) idx <= T_COMMIT;
+                else if (idx == T_COMMIT && !cfg_now)      job <= J_IDLE;
+                else if (idx == T_STATUS)                  job <= J_IDLE;
+                else                                       idx <= idx + 5'd1;
             end
 
             // events (after the job logic, so an event on the same edge is never lost)
-            if (tick_done) begin
-                tick_req <= 1'b1;
-                if (hold != 2'd0) hold <= hold - 2'd1;
-            end
+            if (tick_done) tick_req <= 1'b1;
             slow_q <= slow;
             if (slow != slow_q) mode_req <= 1'b1;
             if (!slow) begin                    // a STEP write would also clear CTRL.RUN
@@ -225,6 +242,9 @@ module demo_ctrl #(
             if (key_db && !key_q) kick_req <= 1'b1;
             cfg_q <= {ctl_off, tsel};
             if ({ctl_off, tsel} != cfg_q) cfg_req <= 1'b1;
+            target_new <= (tsel != cfg_q[3:0]);
+            tgt_px <= (tsel[1:0] == 2'b01) ? PX_T : (tsel[1:0] == 2'b10) ? -PX_T : {W{1'b0}};
+            tgt_pz <= (tsel[3:2] == 2'b01) ? PZ_T : (tsel[3:2] == 2'b10) ? -PZ_T : {W{1'b0}};
         end
     end
 endmodule

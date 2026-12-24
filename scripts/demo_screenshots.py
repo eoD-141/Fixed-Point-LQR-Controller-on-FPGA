@@ -20,20 +20,26 @@ from model.params import PARAMS  # noqa: E402
 
 f, c = board_link.default_setup()
 NL = twin_nl.make_nl_consts(f, PARAMS)
+RAMP = (3 << (f.FS - 1)) // 1000            # demo_ctrl RAMP: the reference moves 1.5 mm per tick
 
 
 def fly(x0, target, ticks, kick=None, controller=True):
     cc = c if controller else twin.Consts(**{**c.__dict__, "K": [[0] * 6] * 2})
     xref = [round(v * 2 ** f.FS) for v in target] + [0] * 4
-    dist = {k: [round(v * 2 ** f.FU) for v in kick] for k in range(20)} if kick else {}
-    o = twin.run_loop([round(v * 2 ** f.FP) for v in x0], xref, ticks, cc, f, dist,
-                      lambda x, u, d: twin_nl.nl_plant_step(x, u, d, cc, NL, f))
-    return dict(x=o["x_p_end"], u=o["u"][-1], xref=xref, path=[p[:2] for p in o["x_p"]][-1000:])
+    ref = [round(v * 2 ** f.FS) for v in x0[:2]]
+    d = [round(v * 2 ** f.FU) for v in kick] if kick else [0, 0]
+    x, path = [round(v * 2 ** f.FP) for v in x0], []
+    for k in range(ticks):
+        ref = [r + max(-RAMP, min(RAMP, g - r)) for r, g in zip(ref, xref)]
+        path.append(x[:2])
+        u, _ = twin.ctrl_step(twin.plant_to_ctrl(x, f), ref + [0] * 4, cc, f)
+        x, _ = twin_nl.nl_plant_step(x, u, d if k < 20 else [0, 0], cc, NL, f)
+    return dict(x=x, u=u, xref=xref, path=path[-1000:])
 
 
 SHOTS = {
-    # half way through SW = target (-0.75, -0.5) -> (+0.75, +0.5)
-    "flight": dict(fly([-0.75, -0.5, 0, 0, 0, 0], [0.75, 0.5], 420), kick=0, off=0),
+    # 0.5 s into the move from target (-0.75, -0.5) to (+0.75, +0.5)
+    "flight": dict(fly([-0.75, -0.5, 0, 0, 0, 0], [0.75, 0.5], 500), kick=0, off=0),
     # SW[9] up, then a roll kick: 0.5 s later the drone is falling
     "controller_off": dict(fly([0, 0, 0, 0, 0, 0], [0, 0], 500, (0.25, -0.25), False), kick=0, off=1),
 }

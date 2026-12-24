@@ -7,6 +7,7 @@
 //                   5 omega (rad/s), 6 F1, 7 F2 (N); decimal, three places
 //   SW[4:3]         target px: 01 +0.75 m, 10 -0.75 m, else 0
 //   SW[6:5]         target pz: 01 +0.50 m, 10 -0.50 m, else 0
+//                   (the controller's reference moves there at 1.5 m/s per axis)
 //   SW[7]           kick type: 0 roll, 1 gust down
 //   SW[8]           slow motion (10x slower)         SW[9]    controller off (K = 0)
 //   LEDR[4:0]       sticky STATUS flags (docs/register_map.md); cleared by a kick or a new target
@@ -78,14 +79,14 @@ module de10lite_demo_top #(
     assign GPIO = {{34{1'bz}}, tx, 1'bz};
 
     // ---------------------------------------------------------------- switches and keys
-    wire signed [W-1:0] xref_px, xref_pz;
+    wire signed [W-1:0] tgt_px, tgt_pz;
     wire [2*W-1:0]      u_flat;
     wire                kick_on, slow, ctl_off, target_new;
 
     demo_ctrl #(.DEB(DEB), .SLOW_DIV(SLOW_DIV), .KICK_TICKS(KICK_TICKS)) u_ctrl (
         .clk(clk), .rst(rst), .sw(SW[9:3]), .key(~KEY[1]), .tick_done(tick_done),
         .req(d_req), .gnt(d_gnt), .wr(d_wr), .addr(d_addr), .wdata(d_wdata), .rdata(rdata),
-        .xref_px(xref_px), .xref_pz(xref_pz), .u_flat(u_flat),
+        .tgt_px(tgt_px), .tgt_pz(tgt_pz), .u_flat(u_flat),
         .kick_on(kick_on), .slow(slow), .ctl_off(ctl_off), .target_new(target_new));
 
     // ---------------------------------------------------------------- picture
@@ -94,7 +95,7 @@ module de10lite_demo_top #(
 
     demo_vga u_vga (
         .clk(clk), .rst(rst), .x_flat(x_flat), .u_flat(u_flat),
-        .xref_px(xref_px), .xref_pz(xref_pz), .plot(tick_q), .clear(target_new),
+        .xref_px(tgt_px), .xref_pz(tgt_pz), .plot(tick_q), .clear(target_new),
         .kick_on(kick_on), .ctl_off(ctl_off), .frame(),
         .vga_hs(VGA_HS), .vga_vs(VGA_VS), .vga_r(VGA_R), .vga_g(VGA_G), .vga_b(VGA_B));
 
@@ -125,8 +126,8 @@ module de10lite_demo_top #(
 
     // ---------------------------------------------------------------- LEDs
     localparam signed [WP:0] TOL = (1 << FP) / 50;      // 2 cm
-    wire signed [WP:0] ref_x = $signed({{(WP+1){xref_px[W-1]}}, xref_px}) <<< (FP - FS);
-    wire signed [WP:0] ref_z = $signed({{(WP+1){xref_pz[W-1]}}, xref_pz}) <<< (FP - FS);
+    wire signed [WP:0] ref_x = $signed({{(WP+1){tgt_px[W-1]}}, tgt_px}) <<< (FP - FS);
+    wire signed [WP:0] ref_z = $signed({{(WP+1){tgt_pz[W-1]}}, tgt_pz}) <<< (FP - FS);
     wire signed [WP-1:0] px = x_flat[0*WP +: WP], pz = x_flat[1*WP +: WP];
     reg  signed [WP:0] ex, ez;
     reg                on_target, blink;
