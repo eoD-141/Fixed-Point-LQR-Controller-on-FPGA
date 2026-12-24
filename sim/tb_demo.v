@@ -7,7 +7,7 @@ module tb_demo #(
     parameter DIV          = 200,
     parameter SLOW_DIV     = 2000,
     parameter DEB          = 20,
-    parameter KICK_TICKS   = 40,
+    parameter KICK_TICKS   = 20,
     parameter HEX_DIV      = 100,
     parameter BLINK_TICKS  = 5
 ) (

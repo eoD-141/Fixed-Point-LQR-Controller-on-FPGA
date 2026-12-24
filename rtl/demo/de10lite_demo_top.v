@@ -21,7 +21,7 @@ module de10lite_demo_top #(
     parameter DIV          = 50000,     // 1 ms tick
     parameter SLOW_DIV     = 500000,    // slow motion: one tick per 10 ms
     parameter DEB          = 500000,    // debounce: 10 ms
-    parameter KICK_TICKS   = 40,
+    parameter KICK_TICKS   = 20,
     parameter HEX_DIV      = 5000000,   // display refresh: 10 per second
     parameter BLINK_TICKS  = 500,
     parameter N_MAC        = 2,

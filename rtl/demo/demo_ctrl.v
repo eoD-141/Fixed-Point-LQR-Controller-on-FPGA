@@ -31,7 +31,7 @@ module demo_ctrl #(
     parameter FU         = `LQR_FU,
     parameter DEB        = 500000,      // 10 ms at 50 MHz
     parameter SLOW_DIV   = 500000,      // slow motion: 10 ms per 1 ms tick (10x slower)
-    parameter KICK_TICKS = 40
+    parameter KICK_TICKS = 20
 ) (
     input               clk,
     input               rst,

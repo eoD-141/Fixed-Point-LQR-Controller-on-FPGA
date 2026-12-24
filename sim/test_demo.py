@@ -19,7 +19,7 @@ from model.params import PARAMS  # noqa: E402
 from test_top import SEG, uart_read, uart_write  # noqa: E402
 
 CLK_NS = 20
-DIV, SLOW_DIV, DEB, KICK_TICKS = 200, 2000, 20, 40      # tb_demo defaults
+DIV, SLOW_DIV, DEB, KICK_TICKS = 200, 2000, 20, 20      # tb_demo defaults
 SW_PX_P, SW_PX_M, SW_PZ_P, SW_PZ_M = 1 << 3, 1 << 4, 1 << 5, 1 << 6
 SW_GUST, SW_SLOW, SW_OFF = 1 << 7, 1 << 8, 1 << 9
 
