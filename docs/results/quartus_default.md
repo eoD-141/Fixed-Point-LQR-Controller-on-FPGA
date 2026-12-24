@@ -1,6 +1,6 @@
 # Quartus default build results (DE10-Lite, 10M50DAF484C7G)
 
-Status: **run on 2026-12-11** on the project owner's Windows PC with Quartus Prime 25.1std.0 Lite (Build 1129 10/21/2025), using `quartus_sh -t build.tcl` from `quartus/`. Branch `feature/lqr-core-closed-loop` at commit `1386164`. Full compile: 0 errors, 45 warnings (reviewed below).
+Status: **run on 2026-12-11** on the project owner's Windows PC with Quartus Prime 25.1std.0 Lite (Build 1129 10/21/2025), using `quartus_sh -t build.tcl` from `quartus/`. Branch `feature/lqr-core-closed-loop` at commit `b161fb1`. Full compile: 0 errors, 45 warnings (reviewed below).
 
 ## How to run
 On the Windows machine, in a Quartus Prime command shell: `cd <repo>\quartus` then `quartus_sh -t build.tcl`. Reports are in `quartus\output_files\`. See `quartus/README.md`.
