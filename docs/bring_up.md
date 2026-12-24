@@ -152,16 +152,16 @@ GPIO[2..35] are high-impedance. Pins the design does not use (SDRAM, acceleromet
 
 ## Build result
 
-Quartus Prime 25.1std.0 Lite, full compile on 2026-12-24: 0 errors, 0 critical warnings, 50 warnings.
+Quartus Prime 25.1std.0 Lite, full compile on 2026-12-24: 0 errors, 0 critical warnings, 51 warnings.
 
 | Item | Value |
 | --- | --- |
-| Worst setup slack at 50 MHz | **+3.610 ns** (slow 85 °C); +4.869 ns (slow 0 °C), +12.912 ns (fast 0 °C) |
-| Worst hold slack | +0.100 ns (fast 0 °C) |
-| Fmax, slow 85 °C | **61.01 MHz** |
+| Worst setup slack at 50 MHz | **+4.107 ns** (slow 85 °C); +5.358 ns (slow 0 °C), +12.943 ns (fast 0 °C) |
+| Worst hold slack | +0.090 ns (fast 0 °C) |
+| Fmax, slow 85 °C | **62.92 MHz** |
 | Unconstrained clocks, ports and paths | 0 |
-| Logic elements | 9,387 / 49,760 (19 %) |
-| Registers | 3,787, of which the 14 VGA outputs sit in I/O cells |
+| Logic elements | 9,626 / 49,760 (19 %) |
+| Registers | 3,817, of which the 14 VGA outputs sit in I/O cells |
 | Memory | 76,800 bits (flight path), 10 / 182 M9K |
 | Embedded 9-bit multipliers | 20 / 288 |
 | Pins | 121 / 360 |
