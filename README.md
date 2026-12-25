@@ -207,7 +207,7 @@ pip install -r requirements-study.txt    # word-length study plots
 python -m pytest tests sim -q -n auto
 ```
 
-**Regenerate the verification evidence** (104 co-simulation cases RTL vs twin vs float, both pytest suites and the HMI screenshots; about 8 minutes on 4 cores; writes [docs/verification/](docs/verification/README.md)):
+**Regenerate the verification evidence** (104 co-simulation cases RTL vs twin vs float, both pytest suites and the HMI screenshots; about 9 minutes on 4 cores; writes [docs/verification/](docs/verification/README.md)):
 
 ```bash
 python scripts/verification_evidence.py --jobs 4 --pytest --hmi
