@@ -41,3 +41,27 @@ def test_bias_closed_form_matches_matrix_model():
     for W in (12, 18):
         m = E.noise_prediction(W, "trunc")["mean"][1] * 2.0 ** formats.choose(W).FS
         assert math.isclose(m, P.bias_lsb(W), rel_tol=2e-3)
+
+
+def test_split_format_csv_is_current(data):
+    from model import fxp_effects as E
+    for mode, sc in (("trunc", "kick"), ("nearest", "step_xz")):
+        r = E.decompose(12, mode, sc, "all", E.split_state_fracs(12))
+        row = data["split"][(12, mode, sc, "split")]
+        assert float(row["rms_pos"]) == pytest.approx(r["rms_pos"], rel=1e-4)
+        assert int(row["sat"]) == r["sat"] == 0
+
+
+def test_split_state_fracs_follow_the_range_rule():
+    from model import formats, fxp_effects as E
+    for W in (8, 18, 24):
+        fs = E.split_state_fracs(W)
+        assert min(fs) == fs[5] == formats.choose(W).FS       # omega sets the shared format
+        assert max(fs) <= W - 1
+
+
+def test_core_cycles_match_the_verification_record(data):
+    """Tick time measured in RTL grows with the core latency and nothing else (linear plant)."""
+    c = [x for x in data["cases"]["cases"] if x["kind"] == "step" and x["plant"] == "linear"]
+    rest = {x["cycles_min"] - P.core_cycles(x["n_mac"], x["mul_lat"]) - x["mul_lat"] for x in c}
+    assert len(rest) == 1

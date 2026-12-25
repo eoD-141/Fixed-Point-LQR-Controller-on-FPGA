@@ -3,17 +3,20 @@
 
     python scripts/paper_assets.py              # numbers.tex, tables.tex and figures/*.pdf
     python scripts/paper_assets.py --seeds 10   # also rerun the multi-seed noise check (minutes)
+    python scripts/paper_assets.py --split      # also rerun the split state format (about 30 s)
 
 Everything is read from the CSV files of the two studies (docs/results/fxp_study/,
-docs/results/fxp_effects/), the Quartus sweeps (docs/results/quartus_sweep*.csv) and
-docs/paper/data/e3_seeds.csv, which --seeds writes. main.tex uses the values only through the
-macros of numbers.tex, so no measured number is typed into the paper by hand. Statements the
+docs/results/fxp_effects/), the Quartus sweeps (docs/results/quartus_sweep*.csv), the
+verification record (docs/verification/cases.json) and two CSVs of docs/paper/data/:
+e3_seeds.csv, which --seeds writes, and split_format.csv, which --split writes. main.tex uses
+the values only through the macros of numbers.tex, so no measured number is typed into the paper by hand. Statements the
 text makes in words ("stays bounded at every W") are asserted in `numbers`, so a changed study
 fails here instead of silently leaving a wrong sentence. tests/test_paper.py checks that the
 committed files are current. Only the figures need matplotlib (requirements-study.txt).
 """
 import argparse
 import csv
+import json
 import math
 import multiprocessing as mp
 import sys
@@ -29,6 +32,8 @@ from model import formats, fxp_effects as E, params, study  # noqa: E402
 RES = ROOT / "docs" / "results"
 PAPER = ROOT / "docs" / "paper"
 SEEDS_CSV = PAPER / "data" / "e3_seeds.csv"
+SPLIT_CSV = PAPER / "data" / "split_format.csv"
+DEVICE = {"logic_elements": 49760, "registers": 49760, "mult9": 288, "memory_bits": 1677312}
 WS = list(range(formats.W_MIN, formats.W_MAX + 1))
 FIT_W = (8, 20)          # slope fit range: above it the plant's own rounding is visible
 LAG_W_MIN = 14           # first W whose quantizer inputs all have std >= 1 LSB (E3 `busy`)
@@ -51,6 +56,20 @@ def lag1_theory(s, terms=4000):
     and independent of the step: (6/pi^2) sum_k exp(-2 pi^2 k^2 s^2) / k^2."""
     k = np.arange(1, terms + 1, dtype=float)
     return float(6 / math.pi ** 2 * np.sum(np.exp(-2 * (math.pi * k * s) ** 2) / k ** 2))
+
+
+def core_cycles(n_mac, mul_lat=0):
+    """Clock cycles of one lqr_core evaluation, start edge to done edge (rtl/lqr_core.v)."""
+    return 12 // n_mac + mul_lat + 2 + (n_mac >= 6)
+
+
+def split_bias_ratio(W):
+    """Closed-form pz offset under truncation, shared state format over split format."""
+    f, fs = formats.choose(W), E.split_state_fracs(W)
+    kq = E._kq(f)[0]
+    out = 2.0 ** -f.FU / (2 * kq[1])
+    split = (2.0 ** -fs[1] + kq[4] / kq[1] * 2.0 ** -fs[4]) / 2 + out
+    return bias_lsb(W) * 2.0 ** -f.FS / split
 
 
 def bias_lsb(W):
@@ -79,6 +98,10 @@ def load():
                     if r["status"] == "ok"],
          "qs": {r["tag"]: r for r in read(RES / "quartus_sweep.csv")},
          "qp": {r["tag"]: r for r in read(RES / "quartus_sweep_pipelined.csv")},
+         "split": {(int(r["W"]), r["mode"], r["scenario"], r["format"]): r
+                   for r in read(SPLIT_CSV)},
+         "cases": json.loads((ROOT / "docs" / "verification" / "cases.json").read_text(
+             encoding="utf-8")),
          "seeds": {}}
     for r in read(SEEDS_CSV):
         d["seeds"].setdefault((int(r["W"]), r["mode"]), []).append(float(r["ratio"]))
@@ -248,6 +271,59 @@ def numbers(d):
     N["qFmax"] = f"{1000 / (20 - float(q['worst_setup_slack'])):.1f}"
     lin = [r for r in d["qs"].values() if r["PLANT"] == "0"]
     assert all(float(r["worst_setup_slack"]) > 0 for r in lin + list(d["qp"].values()))
+
+    # hardware timing and area
+    for n, nm in ((2, "Two"), (12, "Twelve")):
+        N[f"coreCyc{nm}"], N[f"coreNs{nm}"] = str(core_cycles(n)), str(20 * core_cycles(n))
+    default = [c for c in d["cases"]["cases"] if (c["W"], c["n_mac"], c["mul_lat"]) == (18, 2, 0)]
+    cyc = {p: [c[k] for c in default if c["group"] == f"closed_loop_{p}"
+               for k in ("cycles_min", "cycles_max")]
+           for p in E.PLANTS}
+    assert set(cyc["linear"]) == {61}
+    N["tickCyc"], N["tickUs"] = "61", f"{61 * 0.02:.2f}"
+    N["tickPct"] = f"{100 * 61 * 0.02 / 1000:.2f}"
+    a, b = d["qs"]["W18_N2_M0_P0"], d["qs"]["W18_N12_M0_P0"]
+    N["macLEpct"] = f"{100 * (int(b['logic_elements']) / int(a['logic_elements']) - 1):.0f}"
+
+    N["qMultRatio"] = f"{int(b['mult9']) / int(a['mult9']):.1f}"
+    N["qSlackPipe"] = d["qs"]["W18_N2_M2_P0"]["worst_setup_slack"]
+
+    # split state format
+    sp = d["split"]
+    assert all(r["sat"] == "0" for r in sp.values())
+    assert all(math.isclose(float(sp[(W, m, s, "shared")]["rms_pos"]),
+                            d["e1"][(W, m, s, "all")], rel_tol=1e-4)
+               for W in WS for m in E.MODES for s in E.SCENARIOS)
+    for m, nm in (("nearest", "Near"), ("trunc", "Trunc")):
+        g = {(W, s): float(sp[(W, m, s, "shared")]["rms_pos"])
+             / float(sp[(W, m, s, "split")]["rms_pos"]) for W in WS for s in E.SCENARIOS}
+        N[f"split{nm}Min"], N[f"split{nm}Max"] = f"{min(g.values()):.1f}", f"{max(g.values()):.1f}"
+        gm = float(np.exp(np.mean(np.log(list(g.values())))))
+        N[f"split{nm}Mean"] = f"{gm:.1f}"
+        assert min(g.values()) > 1.2                 # "every one of the runs improves"
+        if m == "nearest":
+            N["splitNearBits"] = f"{math.log2(gm):.1f}"
+    N["splitRuns"] = str(len(sp) // 2)
+    r = [split_bias_ratio(W) for W in WS]
+    N["splitBias"] = f"{r[0]:.1f}"
+    assert max(r) - min(r) < 0.05
+    hv = [float(sp[(W, "trunc", "hover_offset", "shared")]["rms_pos"])
+          / float(sp[(W, "trunc", "hover_offset", "split")]["rms_pos"]) for W in WS if W >= 18]
+    N["splitHoverMin"], N["splitHoverMax"] = f"{min(hv):.1f}", f"{max(hv):.1f}"
+    dF = [F - formats.choose(18).FS for F in E.split_state_fracs(18)]
+    assert dF == [2, 2, 3, 2, 2, 0] and all(
+        [F - formats.choose(W).FS for F in E.split_state_fracs(W)] == dF for W in WS)
+
+    # verification record
+    v = d["cases"]
+    cs = [c for c in v["cases"] if c["kind"] == "step"]      # the others only test overrun
+    ex = [c for c in cs if c["expect"] == "exact"]
+    assert all(c["bit_exact"] for c in ex)
+    N["verExact"] = str(len(ex))
+    N["verNeg"] = str(sum(c["fault"] is not None for c in cs))
+    N["verTicks"] = f"{sum(c['ticks_compared'] for c in cs):,}".replace(",", "{,}")
+    N["verWords"] = f"{sum(c['words_compared'] for c in cs):,}".replace(",", "{,}")
+    N["rkMaxMm"] = f"{1000 * max(max(x['px'], x['pz']) for x in v['sanity']['rk4_max_abs_diff'].values()):.1f}"
     N["kPz"], N["kVz"] = (f"{v:.4f}" for v in E._model()[2][0][[1, 4]])
     N["uHover"] = f"{params.PARAMS['m'] * params.PARAMS['g'] / 2:.4f}"
     return N
@@ -301,6 +377,24 @@ def tables_tex(d):
         rows.append([str(W), a["logic_elements"], a["mult9"], f"{float(a['worst_setup_slack']):+.2f}",
                      b["logic_elements"], b["mult9"], f"{float(b['worst_setup_slack']):+.2f}"])
     body("tabQuartus", rows)
+    a, b = d["qs"]["W18_N2_M0_P0"], d["qs"]["W18_N12_M0_P0"]
+    rows = []
+    for key, nm in (("logic_elements", "Logic elements"), ("registers", "Registers"),
+                    ("mult9", "9-bit multipliers"), ("memory_bits", "Memory bits")):
+        rows.append([nm, f"{DEVICE[key]:,}".replace(",", "{,}")])
+        for q in (a, b):
+            rows[-1] += [f"{int(q[key]):,}".replace(",", "{,}"),
+                         f"{100 * int(q[key]) / DEVICE[key]:.1f}"]
+    rows.append(["$f_{\\max}$ (MHz)", "--"] + [x for q in (a, b) for x in
+                (f"{1000 / (20 - float(q['worst_setup_slack'])):.1f}", "")])
+    rows.append(["Core latency (cycles)", "--", str(core_cycles(2)), "", str(core_cycles(12)), ""])
+    body("tabResources", rows)
+    _, _, K = E._model()
+    body("tabK", [[f"${v:.4f}$" for v in row] for row in K])
+    fs = E.split_state_fracs(18)
+    body("tabSplit", [[nm, f"Q18.{f.FS}", f"Q18.{fs[i]}", f"$\\pm{2 ** (17 - fs[i])}$"]
+                      for nm, i in (("Position $p_x,p_z$", 0), ("Tilt $\\theta$", 2),
+                                    ("Velocity $v_x,v_z$", 3), ("Angular rate $\\omega$", 5))])
     return "\n".join(L) + "\n"
 
 
@@ -348,6 +442,56 @@ def fig_wordlength(plt, d):
     save(plt, fig, "wordlength")
 
 
+def fig_response(plt, sc="step_xz", plant="nonlinear"):
+    """Time response of the twin at three word lengths against the float loop."""
+    from model import twin
+    spec = study.STUDY_SCENARIOS[sc]
+    ref = study._float_ref(plant, spec)[:-1]
+    t = np.arange(spec["n_ticks"]) * 1e-3
+    fig, axes = plt.subplots(1, 4, figsize=(7.16, 1.75))
+    Ad, Bd, K = E._model()
+    for W, col in ((8, "#8fc1f5"), (12, C1), (18, "#0b3f7a")):
+        f = formats.choose(W, study.WP, "nearest", study.PMODE)
+        c = twin.make_consts(f, Ad, Bd, K, params.PARAMS)
+        x0, xr, dist = study._ints(spec, f)
+        o = twin.run_loop(x0, xr, spec["n_ticks"], c, f, dist,
+                          plant_step_fn=study._plant_fns(plant, c, f))
+        x = np.array(o["x_p"], dtype=float) / 2.0 ** f.FP
+        for ax, i in zip(axes, (0, 1, 2)):
+            ax.plot(t, x[:, i], color=col, lw=1.3, label=f"$W={W}$")
+        axes[3].plot(t[1:], np.hypot(*(x - ref)[1:, :2].T), color=col, lw=1)
+    for ax, i, nm in zip(axes, (0, 1, 2), ("$p_x$ (m)", "$p_z$ (m)", "$\\theta$ (rad)")):
+        ax.plot(t, ref[:, i], color=INK, lw=0.8, ls="--", label="floating point")
+        ax.set_title(nm)
+    axes[3].set_title("position error (m)")
+    axes[3].set_yscale("log")
+    axes[3].set_ylim(1e-7, 1e-1)
+    for ax in axes:
+        ax.set_xlabel("time (s)")
+        ax.set_xticks([0, 1, 2, 3, 4])
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, ncol=4, loc="upper center")
+    fig.tight_layout(rect=(0, 0, 1, 0.88), pad=0.3)
+    save(plt, fig, "response")
+
+
+def fig_split(plt, d):
+    fig, ax = plt.subplots(figsize=(3.45, 1.95))
+    for mode, col, mk, nm in (("nearest", C1, "o", "nearest"), ("trunc", C2, "s", "truncate")):
+        for fmt, ls in (("shared", "-"), ("split", ":")):
+            y = [math.exp(np.mean([math.log(float(d["split"][(W, mode, s, fmt)]["rms_pos"]))
+                                   for s in E.SCENARIOS])) for W in WS]
+            ax.plot(WS, y, color=col, ls=ls, lw=1.3, marker=mk, ms=3, mew=0.7,
+                    mfc=col if fmt == "shared" else "white", label=f"{nm}, {fmt}")
+    ax.set_yscale("log")
+    ax.set_xticks([8, 12, 16, 20, 24])
+    ax.set_xlabel("word length $W$ (bits)")
+    ax.set_ylabel("RMS position error (m)")
+    ax.legend()
+    fig.tight_layout(pad=0.3)
+    save(plt, fig, "split")
+
+
 def fig_sources(plt, d):
     fig, axes = plt.subplots(1, 4, figsize=(7.16, 1.8), sharey=True, sharex=True)
     for ax, s in zip(axes, E.SCENARIOS):
@@ -391,7 +535,7 @@ def fig_noise(plt, d):
 def fig_lag(plt, d):
     fig, ax = plt.subplots(figsize=(3.45, 1.9))
     s = np.logspace(-2.5, 1, 300)
-    ax.plot(s, [lag1_theory(x) for x in s], color=INK, lw=1, label="Eq. (7), no fitted parameter")
+    ax.plot(s, [lag1_theory(x) for x in s], color=INK, lw=1, label="model, no fitted parameter")
     for mode, col, mk, nm in (("nearest", C1, "o", "nearest"), ("trunc", C2, "s", "truncate")):
         pts = [(b, a) for (W, m), r in d["e3"].items() if m == mode and W >= LAG_W_MIN
                for a, b in zip(vec(r["meas_err_lag1"]), vec(r["move_lsb"])) if b <= s[-1]]
@@ -440,26 +584,48 @@ def _seed_job(a):
 def run_seeds(n, jobs):
     grid = [(W, m, s) for W in WS for m in E.MODES for s in range(1, n + 1)]
     with mp.Pool(jobs) as pool:
-        rows = pool.map(_seed_job, grid, chunksize=4)
-    SEEDS_CSV.parent.mkdir(parents=True, exist_ok=True)
-    with open(SEEDS_CSV, "w", newline="") as fh:
+        write_csv(SEEDS_CSV, pool.map(_seed_job, grid, chunksize=4))
+
+
+def write_csv(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
 
+def _split_job(a):
+    W, mode, sc, fmt = a
+    r = E.decompose(W, mode, sc, "all", E.split_state_fracs(W) if fmt == "split" else None)
+    return {"W": W, "mode": mode, "scenario": sc, "format": fmt,
+            "rms_pos": f"{r['rms_pos']:.6g}", "sat": r["sat"]}
+
+
+def run_split(jobs):
+    grid = [(W, m, s, f) for W in WS for m in E.MODES for s in E.SCENARIOS
+            for f in ("shared", "split")]
+    with mp.Pool(jobs) as pool:
+        write_csv(SPLIT_CSV, pool.map(_split_job, grid, chunksize=4))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seeds", type=int, default=0, help="rerun the E3 noise check, seeds 1..N")
+    ap.add_argument("--split", action="store_true", help="rerun the split state format")
     ap.add_argument("--jobs", type=int, default=mp.cpu_count())
     a = ap.parse_args()
     if a.seeds:
         run_seeds(a.seeds, a.jobs)
+    if a.split:
+        run_split(a.jobs)
     d = load()
     (PAPER / "numbers.tex").write_text(numbers_tex(d), newline="\n")
     (PAPER / "tables.tex").write_text(tables_tex(d), newline="\n")
     plt = pyplot()
     fig_wordlength(plt, d)
+    fig_response(plt)
+    fig_split(plt, d)
     fig_sources(plt, d)
     fig_noise(plt, d)
     fig_lag(plt, d)
