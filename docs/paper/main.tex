@@ -3,6 +3,10 @@
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,graphicx,booktabs,tikz,cite,microtype}
 \usepackage[hidelinks]{hyperref}
+\setcounter{dbltopnumber}{3}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.08}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \input{numbers}
 \input{tables}
@@ -75,6 +79,65 @@ Among the FPGA designs above, the word length is fixed in advance, compared at a
 \section{System Under Study}
 \label{sec:system}
 
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Latex,font=\footnotesize,node distance=5mm,
+ b/.style={draw,minimum height=6.5mm,inner xsep=4pt},q/.style={b,fill=blue!12}]
+\node[b,align=center] (pl) {Plant\\32-bit};
+\node[q,right=7mm of pl] (qs) {$Q_S$};
+\node[draw,circle,inner sep=1.5pt,right=6mm of qs] (s) {$-$};
+\node[q,right=6mm of s] (k) {$\Kq$};
+\node[q,right=5mm of k] (qu) {$Q_U$};
+\node[b,below=7mm of $(s)!0.5!(k)$] (c) {$\operatorname{clamp}(u_{\mathrm{ff}}-v)$};
+\draw[->] (pl)--node[above]{$x$}(qs); \draw[->] (qs)--(s); \draw[->] (s)--node[above]{$e$}(k);
+\draw[->] (k)--(qu); \draw[->] ($(s)+(0,7mm)$) node[above]{$x_{\mathrm{ref}}$}--(s);
+\draw[->] (qu.east)-- ++(4mm,0) |- node[pos=0.25,right]{$v$}(c.east);
+\draw[->] (c.west)-| node[pos=0.25,above]{$u$}(pl.south);
+\end{tikzpicture}
+\caption{The closed loop. The three shaded blocks are the quantizers of the controller: measured state ($Q_S$), stored gains ($\Kq$) and output ($Q_U$).}
+\label{fig:loop}
+\end{figure}
+
+\begin{figure}[!b]
+\centering
+\begin{tikzpicture}[x=4.15mm,y=6.2mm,font=\scriptsize]
+\newcommand{\word}[4]{% y, name, integer bits, format
+ \node[left] at (-0.1,#1+0.5) {#2};
+ \foreach \i in {0,...,17} {
+  \pgfmathtruncatemacro{\b}{17-\i}
+  \ifnum\i=0 \fill[black!25] (\i,#1) rectangle ++(1,1);
+  \else\ifnum\i>#3 \fill[blue!10] (\i,#1) rectangle ++(1,1);
+  \else \fill[blue!35] (\i,#1) rectangle ++(1,1);\fi\fi
+  \draw (\i,#1) rectangle ++(1,1);
+  \node[font=\tiny] at (\i+0.5,#1+0.5) {\b};}
+ \draw[very thick,red!70!black] (#3+1,#1-0.12)--(#3+1,#1+1.12);}
+\word{2.8}{State}{4}{}
+\word{1.4}{Gain}{0}{}
+\word{0}{Thrust}{1}{}
+\fill[black!25] (0.3,-1.35) rectangle ++(0.8,0.6); \node[right] at (1.1,-1.05) {sign};
+\fill[blue!35] (4,-1.35) rectangle ++(0.8,0.6); \node[right] at (4.8,-1.05) {integer};
+\fill[blue!10] (8.6,-1.35) rectangle ++(0.8,0.6); \node[right] at (9.4,-1.05) {fraction};
+\draw[very thick,red!70!black] (13.4,-1.4)--++(0,0.7); \node[right] at (13.5,-1.05) {binary point};
+\end{tikzpicture}
+\caption{The three 18-bit formats. The word length is common; the binary point differs per signal class.}
+\label{fig:bits}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,trim=32 306 32 306,clip]{schematics/lqr_system}
+\caption{RTL schematic of the system, exported from the Quartus RTL Viewer (default build). Green blocks are modules, the yellow block is the state machine. The six blocks at the lower left round the 32-bit plant state to the controller format ($Q_S$).}
+\label{fig:rtlsystem}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth,trim=230 258 262 468,clip]{schematics/lqr_core}
+\caption{Detail of the controller core from the Quartus RTL Viewer: the two multipliers (left, green), their adders and the four 39-bit accumulators \texttt{a0} and \texttt{a1}, the two row sums, and the final rounding blocks (right, green). The operand selection to the left and the output clamp to the right are cut off.}
+\label{fig:rtlcore}
+\end{figure*}
+
+
 \subsection{Plant and control law}
 The plant is a quadrotor restricted to a vertical plane, with state $x=[p_x,p_z,\theta,v_x,v_z,\omega]^\top$ and two thrusts $u=[F_1,F_2]^\top$:
 \begin{equation}
@@ -119,25 +182,6 @@ Q(a)=\operatorname{sat}_W\!\bigl(2^{-F}\lfloor 2^{F}a+\rho\rfloor\bigr),\quad
 \label{eq:quant}
 \end{equation}
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[>=Latex,font=\footnotesize,node distance=5mm,
- b/.style={draw,minimum height=6.5mm,inner xsep=4pt},q/.style={b,fill=blue!12}]
-\node[b,align=center] (pl) {Plant\\32-bit};
-\node[q,right=7mm of pl] (qs) {$Q_S$};
-\node[draw,circle,inner sep=1.5pt,right=6mm of qs] (s) {$-$};
-\node[q,right=6mm of s] (k) {$\Kq$};
-\node[q,right=5mm of k] (qu) {$Q_U$};
-\node[b,below=7mm of $(s)!0.5!(k)$] (c) {$\operatorname{clamp}(u_{\mathrm{ff}}-v)$};
-\draw[->] (pl)--node[above]{$x$}(qs); \draw[->] (qs)--(s); \draw[->] (s)--node[above]{$e$}(k);
-\draw[->] (k)--(qu); \draw[->] ($(s)+(0,7mm)$) node[above]{$x_{\mathrm{ref}}$}--(s);
-\draw[->] (qu.east)-- ++(4mm,0) |- node[pos=0.25,right]{$v$}(c.east);
-\draw[->] (c.west)-| node[pos=0.25,above]{$u$}(pl.south);
-\end{tikzpicture}
-\caption{The closed loop. The three shaded blocks are the quantizers of the controller: measured state ($Q_S$), stored gains ($\Kq$) and output ($Q_U$).}
-\label{fig:loop}
-\end{figure}
-
 All controller words have the same length $W$, but each signal class has its own binary point (Table~\ref{tab:formats} and Fig.~\ref{fig:bits}). The point is set by a range analysis: the largest magnitude seen in simulated 1\,m steps and thrust kicks, times two for headroom, must fit. The plant is computed on the same chip with 32-bit words, so that its own rounding does not mask the controller's. With a floating-point controller driving this plant, the RMS position error is at most $\plantBase$\,m, or \plantBasePct\% of the 18-bit controller error in the same scenario.
 
 \begin{table}[t]
@@ -153,38 +197,20 @@ Class & Max. & $W=18$ & Range & LSB & $F$ \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[x=4.15mm,y=6.2mm,font=\scriptsize]
-\newcommand{\word}[4]{% y, name, integer bits, format
- \node[left] at (-0.1,#1+0.5) {#2};
- \foreach \i in {0,...,17} {
-  \pgfmathtruncatemacro{\b}{17-\i}
-  \ifnum\i=0 \fill[black!25] (\i,#1) rectangle ++(1,1);
-  \else\ifnum\i>#3 \fill[blue!10] (\i,#1) rectangle ++(1,1);
-  \else \fill[blue!35] (\i,#1) rectangle ++(1,1);\fi\fi
-  \draw (\i,#1) rectangle ++(1,1);
-  \node[font=\tiny] at (\i+0.5,#1+0.5) {\b};}
- \draw[very thick,red!70!black] (#3+1,#1-0.12)--(#3+1,#1+1.12);}
-\word{2.8}{State}{4}{}
-\word{1.4}{Gain}{0}{}
-\word{0}{Thrust}{1}{}
-\fill[black!25] (0.3,-1.35) rectangle ++(0.8,0.6); \node[right] at (1.1,-1.05) {sign};
-\fill[blue!35] (4,-1.35) rectangle ++(0.8,0.6); \node[right] at (4.8,-1.05) {integer};
-\fill[blue!10] (8.6,-1.35) rectangle ++(0.8,0.6); \node[right] at (9.4,-1.05) {fraction};
-\draw[very thick,red!70!black] (13.4,-1.4)--++(0,0.7); \node[right] at (13.5,-1.05) {binary point};
-\end{tikzpicture}
-\caption{The three 18-bit formats. The word length is common; the binary point differs per signal class.}
-\label{fig:bits}
-\end{figure}
-
 \section{Hardware Architecture and Verification}
 \label{sec:hw}
 
 \subsection{Structure}
-The top level \texttt{lqr\_system} holds a register file for gains, references and limits, a tick generator for the 1\,ms period, the converters from the 32-bit plant state to the controller format, the controller \texttt{lqr\_core} and the plant. A small state machine runs one tick at a time: it starts the core, waits for its result, and then starts the plant with the new thrust.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,trim=40 289 40 290,clip]{schematics/fxp_round_sat_u_v0}
+\caption{The block that rounds and saturates a row sum, from the Quartus RTL Viewer. The adder adds the rounding bit; the wide gates test whether the upper bits agree, and the multiplexers select the result or the nearest limit.}
+\label{fig:rtlround}
+\end{figure}
 
-The core evaluates~\eqref{eq:law} in three steps. On the start pulse it registers the error $e=x-x_{\mathrm{ref}}$, saturated to $W$ bits, together with a copy of the gains and limits, so the host may write new values at any time. Next, $N_{\mathrm{MAC}}$ multiply-accumulate units share the twelve products $K_{ri}e_i$. Their accumulators are $2W+3$ bits wide, which holds any sum of six products exactly, so the order of summation cannot change the result. Finally each row sum is rounded once to the thrust format, subtracted from the feed-forward and clamped.
+Figs.~\ref{fig:rtlsystem} to~\ref{fig:rtlround} are schematics that Quartus derived from the Verilog. The top level \texttt{lqr\_system} (Fig.~\ref{fig:rtlsystem}) holds a register file for gains, references and limits, a tick generator for the 1\,ms period, the converters from the 32-bit plant state to the controller format, the controller \texttt{lqr\_core} and the plant. A small state machine runs one tick at a time: it starts the core, waits for its result, and then starts the plant with the new thrust.
+
+The core (Fig.~\ref{fig:rtlcore}) evaluates~\eqref{eq:law} in three steps. On the start pulse it registers the error $e=x-x_{\mathrm{ref}}$, saturated to $W$ bits, together with a copy of the gains and limits, so the host may write new values at any time. Next, $N_{\mathrm{MAC}}$ multiply-accumulate units share the twelve products $K_{ri}e_i$. Their accumulators are $2W+3$ bits wide, which holds any sum of six products exactly, so the order of summation cannot change the result. Finally each row sum is rounded once to the thrust format by the circuit of Fig.~\ref{fig:rtlround}, subtracted from the feed-forward and clamped.
 
 The latency from start to result is
 \begin{equation}
@@ -216,12 +242,6 @@ Words compared & \verWords \\
 
 \section{Method}
 \label{sec:method}
-Each run is compared with a double-precision simulation of the same plant and the same discretization. The metric is the RMS over the run of the distance between the two positions. Four scenarios of 4\,s are used: recovery from an offset of 0.1\,m and 0.1\,rad (\emph{hover offset}), a 1\,m step in both axes, a 20\,ms differential thrust \emph{kick}, and recovery from a 1\,rad tilt (\emph{large angle}). Each runs on the linear plant and on the nonlinear plant~\eqref{eq:plant}. A 3\,m step was also simulated and is excluded here: on the nonlinear plant the floating-point loop itself fails (the vehicle flips), and on the linear plant the state leaves the plant's own number range. A run counts as \emph{settled} if it ends within 2\,cm and 0.02\,rad of the target.
-
-The plant advances with constant acceleration over each tick. Against a fourth-order Runge--Kutta integration of the same closed loop, this changes the position by at most \rkMaxMm\,mm in the 1\,m step and the 1\,rad recovery. The fixed-point and floating-point loops use the same discretization, so this error is common to both and does not enter the results.
-
-\section{Error Versus Word Length}
-\label{sec:sweep}
 
 \begin{figure*}[t]
 \centering
@@ -236,6 +256,13 @@ The plant advances with constant acceleration over each tick. Against a fourth-o
 \caption{RMS position error against the floating-point loop. Truncation follows a factor of two per bit; round-to-nearest starts lower and falls faster.}
 \label{fig:wordlength}
 \end{figure*}
+
+Each run is compared with a double-precision simulation of the same plant and the same discretization. The metric is the RMS over the run of the distance between the two positions. Four scenarios of 4\,s are used: recovery from an offset of 0.1\,m and 0.1\,rad (\emph{hover offset}), a 1\,m step in both axes, a 20\,ms differential thrust \emph{kick}, and recovery from a 1\,rad tilt (\emph{large angle}). Each runs on the linear plant and on the nonlinear plant~\eqref{eq:plant}. A 3\,m step was also simulated and is excluded here: on the nonlinear plant the floating-point loop itself fails (the vehicle flips), and on the linear plant the state leaves the plant's own number range. A run counts as \emph{settled} if it ends within 2\,cm and 0.02\,rad of the target.
+
+The plant advances with constant acceleration over each tick. Against a fourth-order Runge--Kutta integration of the same closed loop, this changes the position by at most \rkMaxMm\,mm in the 1\,m step and the 1\,rad recovery. The fixed-point and floating-point loops use the same discretization, so this error is common to both and does not enter the results.
+
+\section{Error Versus Word Length}
+\label{sec:sweep}
 
 Fig.~\ref{fig:response} gives a first impression in the time domain. At 8 bits the vehicle follows the step but then hangs a few centimeters away from the target, and its tilt jumps irregularly. At 12 bits the curves lie on top of the floating-point ones, and at 18 bits the error is about two orders of magnitude smaller again.
 

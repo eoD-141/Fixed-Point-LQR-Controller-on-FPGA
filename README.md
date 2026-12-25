@@ -10,7 +10,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 
 **Design rationale:** the equations, tuning, architectural decisions and verification evidence behind each choice are in [docs/DESIGN_RATIONALE.md](docs/DESIGN_RATIONALE.md).
 
-**Paper:** [Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor](docs/paper/main.pdf) (8 pages) writes up the word-length and fixed-point effects studies.
+**Paper:** [Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor](docs/paper/main.pdf) (9 pages) writes up the word-length and fixed-point effects studies.
 
 **Verification evidence:** a generated report with plots for every kind of case (both plants, every word length, rounding modes, N_MAC × MUL_LAT, run-time retuning, saturation and angle-wrap edge cases, overrun, injected faults, HMI) is in [docs/verification/README.md](docs/verification/README.md).
 

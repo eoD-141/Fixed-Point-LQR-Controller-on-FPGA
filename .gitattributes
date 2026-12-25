@@ -4,3 +4,6 @@
 # kept out of the repo's language bar. Syntax highlighting is unaffected.
 # See https://github.com/github-linguist/linguist/blob/main/docs/overrides.md
 *.py -linguist-detectable
+
+# PDFs are binary, also the Quartus schematics that contain only ASCII: no line-ending conversion.
+*.pdf binary
