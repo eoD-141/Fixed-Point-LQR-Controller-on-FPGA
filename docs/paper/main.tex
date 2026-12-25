@@ -475,7 +475,7 @@ Three extensions follow directly. The split state format should be built in Veri
 For this 1\,kHz quadrotor LQR, about 11 bits are enough to settle within 2\,cm, and 18 bits leave a worst RMS error of $\worstEighteen$\,m with the same multiplier count as 12 bits. Three practical points follow. First, spend bits on the measured state, not on the gains, and give each state its own binary point: in emulation this was worth nearly two bits with round-to-nearest. Second, round to nearest: truncation adds a constant offset of almost one state LSB, which a loop without integral action cannot remove. Third, before trusting a white-noise estimate of round-off error, check how far each signal moves per sample. Below about a third of an LSB the errors are correlated, and the estimate can be optimistic by an order of magnitude.
 
 \section*{Data, Code and Acknowledgment}
-Source code, raw data and scripts are public at the address on the first page; \texttt{scripts/paper\_assets.py} generates the measured values, tables and plots of this paper. The implementation, analysis and text were produced with the assistance of Claude, an AI model by Anthropic.
+Source code, raw data and scripts are public at the address on the first page; \texttt{scripts/paper\_assets.py} generates the measured values, tables and plots of this paper. Claude, an AI model by Anthropic, wrote the implementation, analysis and text under the author's direction. The author made the final decisions and is responsible for the content.
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
