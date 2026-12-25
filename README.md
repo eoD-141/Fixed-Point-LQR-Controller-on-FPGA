@@ -10,7 +10,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 
 **Design rationale:** the equations, tuning, architectural decisions and verification evidence behind each choice are in [docs/DESIGN_RATIONALE.md](docs/DESIGN_RATIONALE.md).
 
-**Paper:** [Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor](docs/paper/main.pdf) (5 pages) writes up the word-length and fixed-point effects studies.
+**Paper:** [Where the Bits Go: Fixed-Point Error in an FPGA LQR Controller for a Planar Quadrotor](docs/paper/main.pdf) (8 pages) writes up the word-length and fixed-point effects studies.
 
 **Verification evidence:** a generated report with plots for every kind of case (both plants, every word length, rounding modes, N_MAC × MUL_LAT, run-time retuning, saturation and angle-wrap edge cases, overrun, injected faults, HMI) is in [docs/verification/README.md](docs/verification/README.md).
 
@@ -141,7 +141,7 @@ What the sweep shows:
 | Finding | Evidence |
 | --- | --- |
 | **The Verilog is the twin.** Closed-loop RTL matched the bit-exact twin on every tick for W = 8 … 24 with both plants, so every number here also describes the hardware. | RTL sweep: 34 passed |
-| **Error at least halves per bit.** Fitted over W = 8 … 20, RMS position error falls 2.1–2.4× per added bit with round-to-nearest and 1.8–2.0× with truncation ([paper](docs/paper/main.pdf), Section III). | linear hover_offset: 1.9 × 10⁻³ m at W = 12, 9.2 × 10⁻⁴ at W = 13, 4.3 × 10⁻⁴ at W = 14 |
+| **Error at least halves per bit.** Fitted over W = 8 … 20, RMS position error falls 2.1–2.4× per added bit with round-to-nearest and 1.8–2.0× with truncation ([paper](docs/paper/main.pdf), Section VI). | linear hover_offset: 1.9 × 10⁻³ m at W = 12, 9.2 × 10⁻⁴ at W = 13, 4.3 × 10⁻⁴ at W = 14 |
 | **Truncation costs about 3 bits at W = 18.** There it gives about 10× the error of round-to-nearest in hover_offset and 6.1× (2.6 bits) averaged over all scenarios; the cost grows with W, from 1.6 bits at W = 12 to 3.6 at W = 20. It also raises the minimum converging W to 11 in every scenario. | 1.04 × 10⁻⁴ m vs 1.06 × 10⁻⁵ m |
 | **Minimum word length.** The loop settles within 2 cm / 0.02 rad from W = 9–11 on the linear plant and from W = 10 on the nonlinear plant (round-to-nearest). | "Minimum converging W" table |
 | **No word length destabilised the loop.** Every run stayed bounded down to W = 8; below the minimum W the loop sits in a small fixed-point limit cycle instead of settling. | steady-state θ RMS 0.037 rad at W = 8 vs 3.8 × 10⁻⁵ rad at W = 18 (linear) |

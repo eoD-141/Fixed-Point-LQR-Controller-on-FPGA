@@ -83,13 +83,35 @@ def _q_float(x, frac, total, mode, in_frac=None):
 
 # ---------------------------------------------------------------- E1 decomposition
 
-def decompose(W, mode, scenario, quant):
+def split_state_fracs(W):
+    """Fraction bits per state if each state had its own binary point: the largest F for which
+    HEADROOM times that state's own range-analysis maximum fits a W-bit word (the rule that
+    formats.choose applies to the largest of the six)."""
+    Ad, Bd, K = _model()
+    p = params.PARAMS
+    top = np.zeros(6)
+    for sc in formats.RANGE_SCENARIOS.values():
+        d = np.zeros((sc["n"], 2))
+        for k, dk in sc["dist"].items():
+            d[k] = dk
+        xr = np.asarray(sc["x_ref"], float)
+        x = plant.simulate_float(Ad, Bd, K, np.asarray(sc["x0"], float), xr, sc["n"],
+                                 p["m"] * p["g"] / 2, 0.0, p["F_max"], d=d)["x"]
+        top = np.maximum(top, np.maximum(np.abs(x), np.abs(x - xr)).max(axis=0))
+    return [next(F for F in range(W + 8, -1, -1)
+                 if formats.HEADROOM * v <= ((1 << (W - 1)) - 1) / 2.0 ** F) for v in top]
+
+
+def decompose(W, mode, scenario, quant, state_fracs=None):
     """Linear plant, float controller with the quantizers in `quant` ("K", "meas", "out", or
-    "all") switched on. Returns rms_pos (m) against the float loop with no quantizer."""
+    "all") switched on. Returns rms_pos (m) against the float loop with no quantizer, and sat,
+    the number of ticks on which a state or error word saturated. state_fracs: fraction bits of
+    each of the six state words (default: FS of the word length for all of them)."""
     if quant not in QUANT_SETS:
         raise ValueError(f"unknown quantizer set {quant!r}")
     on = {"K", "meas", "out"} if quant == "all" else {quant}
     f = formats.choose(W, study.WP, mode, study.PMODE)
+    fs = [f.FS] * 6 if state_fracs is None else state_fracs
     Ad, Bd, K = _model()
     p = params.PARAMS
     sc = study.STUDY_SCENARIOS[scenario]
@@ -102,18 +124,21 @@ def decompose(W, mode, scenario, quant):
         u_max = _q_float(u_max, f.FU, W, "nearest")
     xr = np.asarray(sc["x_ref"], float)
     if "meas" in on:
-        xr = np.array([_q_float(v, f.FS, W, "nearest") for v in xr])
+        xr = np.array([_q_float(v, F, W, "nearest") for v, F in zip(xr, fs)])
     d = study._dist_array(sc)
     if "out" in on:
         d = np.array([[_q_float(v, f.FU, W, "nearest") for v in row] for row in d])
     x = np.asarray(sc["x0"], float).copy()
     xs = np.empty((n, 6))
+    lim = 2.0 ** (W - 1 - np.asarray(fs, float))
+    sat = 0
     for k in range(n):
         xs[k] = x
         if "meas" in on:
-            xc = np.array([_q_float(v, f.FS, W, mode) for v in x])
-            e = np.array([saturate(int(round((a - b) * 2.0 ** f.FS)), W)[0]
-                          for a, b in zip(xc, xr)]) / 2.0 ** f.FS
+            xc = np.array([_q_float(v, F, W, mode) for v, F in zip(x, fs)])
+            e = np.array([saturate(int(round((a - b) * 2.0 ** F)), W)[0] / 2.0 ** F
+                          for a, b, F in zip(xc, xr, fs)])
+            sat += bool(np.any(np.abs(x) >= lim) or np.any(np.abs(xc - xr) >= lim))
         else:
             e = x - xr
         v = Kc @ e
@@ -127,7 +152,7 @@ def decompose(W, mode, scenario, quant):
         x = Ad @ x + Bd @ (u - u_ff + d[k])
     ref = study._float_ref("linear", sc)[:-1]
     err = xs - ref
-    return {"W": W, "mode": mode, "scenario": scenario, "quant": quant,
+    return {"W": W, "mode": mode, "scenario": scenario, "quant": quant, "sat": sat,
             "rms_pos": float(np.sqrt(np.mean(err[:, 0] ** 2 + err[:, 1] ** 2)))}
 
 
