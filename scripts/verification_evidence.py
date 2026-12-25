@@ -860,6 +860,8 @@ def write_report(out, results, runs, sanity, qrows, meta):
         w(f"| Quartus builds of the current RTL meeting 50 MHz (from `docs/results/`, see §9) | "
           f"{met} / {len(cur)}{why} |")
     w("")
+    w("The same handshakes and cycle counts, drawn cycle by cycle, are in the [waveforms](../waveforms.md).")
+    w("")
     w("Coverage map: which evidence covers which part of the system.")
     w("")
     w("| Part | Co-simulation cases | Unit / integration tests | Other |")

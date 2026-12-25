@@ -185,6 +185,18 @@ No board was involved in any of this.
 
 Times are shortened in the simulation of the whole demo (tick every 200 clocks instead of 50,000, debounce 20 clocks). Not covered, because only a board can show it: the real monitor, switch contacts, the USB-serial link and the board's power.
 
+## Waveforms
+
+Simulated, like everything above. The full set is in [waveforms.md](waveforms.md#board-demo).
+
+A read or write from the PC, as an oscilloscope or logic analyser on GPIO[0] and GPIO[1] should show it:
+
+![UART bridge: write XREF0 = 0.5 m, then read it back](img/waves/uart_transactions.svg)
+
+One VGA line. If a monitor reports no signal, compare HSYNC and VSYNC with this and with the [frame](waveforms.md#vga-frame):
+
+![VGA: one line, 800 pixels at 25 MHz](img/waves/vga_line.svg)
+
 ## How it is built
 
 `rtl/demo/de10lite_demo_top.v` wraps the unchanged `lqr_system` with the nonlinear drone (`PLANT = 1`).

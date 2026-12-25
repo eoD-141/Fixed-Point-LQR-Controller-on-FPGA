@@ -207,6 +207,10 @@ I made W = 18 the default because it is the widest word that still maps each pro
 
 Rounding mode is a parameter (`LQR_ROUND`, `LQR_PROUND`) because it is a measurable trade-off. Round-to-nearest costs one adder per narrowing. Truncation costs about 3.3 bits of accuracy: 1.06 × 10⁻⁵ m vs 1.04 × 10⁻⁴ m RMS at W = 18, and it raises the minimum converging W to 11 in every scenario (`docs/results/fxp_study.md`, finding 3). Floor truncation has a mean error of $-\tfrac12$ LSB, which is a bias, not noise. It accumulates through the integrator chain of $A_d$. The fixed-point effects study checks this quantitatively (`docs/results/fxp_effects.md`, E3): that mean, pushed through the closed loop, predicts the measured pz offset within 10 % at every W from 8 to 24 (W = 18: 1.15 × 10⁻⁴ m predicted, 1.16 × 10⁻⁴ m measured), so truncation's extra error is this bias. Round-half-up has zero mean except at exact ties. I made nearest the default. The two modes are independent, so the plant can round differently from the controller: the HMI has a *Plant rounding* box next to *Controller rounding*, and `scripts/fxp_study.py --pmode trunc` reruns the study with a truncating plant, into its own output folder.
 
+![Round-to-nearest against truncation, and saturation](img/waves/round_sat.svg)
+
+*`fxp_round_sat` in simulation, on a small format: both roundings, ties and saturation.*
+
 ### ADR-3: Time-multiplexed MACs (`N_MAC = 2`) instead of a fully parallel dot product
 
 **Context.** $u = u_{ff} - Ke$ is 12 multiplies. A tick has 50,000 cycles available, so latency is irrelevant to the control loop; area and timing are not.
@@ -217,6 +221,10 @@ Rounding mode is a parameter (`LQR_ROUND`, `LQR_PROUND`) because it is a measura
 3. **`N_MAC = 2`: one MAC per output row, 6 products each.**
 
 **Decision and trade-off.** `lqr_core` supports N_MAC ∈ {1, 2, 3, 6, 12} with `LATENCY = 12/N_MAC + MUL_LAT + 2 + TREE_LAT`: 8 cycles at the default and 4 at N_MAC = 12. Because the partial sums are exact (ADR-2), N_MAC changes cycle counts only, never results (`sim/test_lqr_system.py::test_system_nmac12` checks bit-exactness). Measured cost of going from 2 to 12 MACs: +584 to +1,662 LEs and +10 to +70 nine-bit multiplier elements, at similar slack (`docs/results/quartus_sweep.md`). Four cycles saved out of 50,000 are worth none of that, so I kept 2 as the default. The linear plant takes the same view: one 32 × 32 multiplier, 48 products issued row-major in 49 cycles (`plant_linear.v`), instead of a 6 × 8 array.
+
+![Inside the controller: twelve products on two multipliers](img/waves/lqr_core.svg)
+
+*The default controller step in simulation. The same step with `N_MAC = 12` is in the [waveforms](waveforms.md#controller-n_mac--12): 6 cycles with `MUL_LAT = 2`, same result.*
 
 ### ADR-4: A wider plant (`WP = 32`) than the controller
 
@@ -241,6 +249,10 @@ Rounding mode is a parameter (`LQR_ROUND`, `LQR_PROUND`) because it is a measura
 **Decision and trade-off.** The default linear build closes timing with `MUL_LAT = 0`: +1.074 ns setup slack, Fmax 52.84 MHz at slow 1200 mV 85 °C, 5,391 LEs (`docs/results/quartus_default.md`). `MUL_LAT = 2` would add +3.2 ns of margin for 171 more registers and 4 more cycles per tick, so it stays off there. The nonlinear plant is different: every one of its 12 `MUL_LAT = 0` builds fails (−10.36 to −13.14 ns). The worst path, `dvz_r` → `xn0_r` in `plant_nonlinear` (−11.74 ns, 31.6 ns data delay at W = 18), is the multiply → round → add → saturate state update, not the CORDIC. With `MUL_LAT = 2` all 12 pass (+2.95 to +5.23 ns) (`docs/results/quartus_sweep.md`). That first gave the rule "build `PLANT=1` only with `MUL_LAT=2`". The latency is modeled in every block's `LATENCY` and the system waits on `done` handshakes, so turning on pipelining never changes a result bit.
 
 **Follow-up: a pipelined nonlinear plant.** Tying the plant's timing to the controller's `MUL_LAT` was a workaround, and with `MUL_LAT = 2` the plant still put the multiplier, rounding, post-op and saturation of all seven products in series (each product took 3 cycles, `n_w + NC + 23` per step). `plant_nonlinear` now has its own fixed pipeline: stage I selects the operands (including $h = x_v + \mathrm{rs}(\Delta v, 1)$) into the multiplier's input register, stage M multiplies into its output register (the pair Quartus can place in the embedded multiplier), stage R does the rounding shift, stage Y the post-op (negate, $-T_s g$, $x_p +$) and saturation. A product issued in cycle $m$ can be used by an op issued in cycle $m+4$, so the seven ops follow a fixed schedule that only waits on true data dependences (cycles 0, 1, 4, 5, 6, 8, 9 for $S_m$, $\Delta\omega$, $\Delta v_x$, $\Delta v_z$, $\theta'$, $p_x'$, $p_z'$). A step now takes `n_w + NC + 15` cycles for every `MUL_LAT` (42 worst case at WP = 32), between the old `MUL_LAT = 0` (`+ 9`) and `MUL_LAT = 2` (`+ 23`) figures. Every stage is no longer than what already met timing in the `MUL_LAT = 2` builds (stages M and R+Y were one cycle each there). Measured on 2026-12-21 (24 compiles, `docs/results/quartus_sweep.md`): every nonlinear build meets 50 MHz, +0.831 to +4.554 ns at `MUL_LAT = 0` and +3.030 to +5.099 ns at `MUL_LAT = 2`. At W = 18, N_MAC = 2, `MUL_LAT = 0` the worst path is now the controller's MAC (`lqr_core` `cnt` → `a1`, +1.884 ns), and the plant's own worst path has +4.814 ns. So the rule "`PLANT=1` only with `MUL_LAT=2`" is retired; `MUL_LAT` is again only a controller margin knob. Bit-exactness is unchanged and tested: `sim/test_plant_nonlinear.py` checks every step's state, flag and exact cycle count against `model/twin_nl.py`, and a deliberately wrong schedule (issuing $\Delta v_x$ one cycle before $S_m$ is ready) makes it fail.
+
+![The nonlinear plant's multiply phase: seven operations through one multiplier](img/waves/nonlinear_pipeline.svg)
+
+*The fixed schedule in simulation, from `scripts/waveforms.py`. More: [waveforms](waveforms.md#plants).*
 
 ---
 
@@ -291,10 +303,16 @@ At `FA = FB = 30` the large entries of $A_d, B_d$ quantize to better than 6 × 1
 
 The CORDIC (`rtl/cordic_sincos.v`, `NC = 24` iterations, `FC = WP - 2 = 30`) only converges for $|z| \le \pi/2$. `plant_nonlinear` therefore wraps $\theta$ into $[-\pi, \pi]$ (at most `NRED = 3` steps of ±`LQR_NL_TWO_PI` at WP = 32) and folds it into $[-\pi/2, \pi/2]$, negating $\cos$ when folded. `LQR_NL_TWO_PI` is the rounded $2\pi$, one LSB above `PI << 1`, so the reduced angle is unique. The CORDIC gain $\prod_i (1+2^{-2i})^{-1/2}$ is folded into the start value `LQR_NL_CINV`, so no multiplier is needed after the rotation. **Tests:** `tests/test_twin_nl.py::test_cordic_accuracy` (error < $2^{-22}$ over 2,001 angles in $[-\pi/2, \pi/2]$), `test_reduce_angle_edges`, and `sim/test_plant_nonlinear.py::nl_angle_edges`.
 
+![Nonlinear plant step from a pitch of 8.5 rad: wrap, fold, CORDIC, multiply](img/waves/plant_nonlinear.svg)
+
+*One wrap and one fold in simulation. The CORDIC iterations are in the [waveforms](waveforms.md#cordic).*
+
 ### 4.9 Run-time reconfiguration hazards
 
 - **Torn gain updates.** If the host rewrote $K$ while a tick read it, one tick could mix old and new gains. `K`, `XREF`, `UFF`, `UMIN`, `UMAX` are written to shadow registers and copied to the active set only on a `COMMIT` at a tick boundary (`rtl/regfile.v`). Tests: `sim/test_lqr_system.py::shadow_update_atomic`, `commit_pending`.
 - **Tick overrun.** If `DIV` < `TICK_LATENCY + 1`, a tick pulse arriving mid-tick is dropped and sets `STATUS.OVERRUN` (bit 4) instead of corrupting the sequence (`rtl/lqr_system.v`). Tests: `tick_latency`, `tick_rate`.
+
+Both cases are drawn cycle by cycle in the [waveforms](waveforms.md#registers).
 
 ### 4.10 Where to check each claim
 
@@ -309,6 +327,7 @@ The CORDIC (`rtl/cordic_sincos.v`, `NC = 24` iterations, `FC = WP - 2 = 30`) onl
 | Plant error ≪ controller error | `tests/test_twin.py::test_plant_error_below_controller_error`, `tests/test_twin_nl.py::test_nl_plant_error_below_controller_error` | `fxp_study/baseline.csv` |
 | Timing and area, default | `quartus_sh -t build.tcl` | `docs/results/quartus_default.md` |
 | Timing and area, 48 configurations | `scripts/quartus_sweep.py` | `docs/results/quartus_sweep.md`, `quartus_sweep.csv` |
+| Cycle counts and handshakes, cycle by cycle | `python scripts/waveforms.py`, `tests/test_waveforms.py` | `docs/waveforms.md` |
 | Every part, every kind of case: RTL = twin, flight vs float, STATUS flags, cycle counts, injected faults caught | `python scripts/verification_evidence.py --jobs 4 --pytest --hmi` | `docs/verification/README.md` |
 
 ---

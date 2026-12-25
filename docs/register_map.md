@@ -102,6 +102,11 @@ A shadow write while bit4 = 1 can reach the next tick together with the rest of 
 that tick may use a mix of the committed set and the newer writes. Plain shadow writes do not
 set bit4. Following this protocol, each tick uses one complete committed set.
 
+![A new reference takes effect only at a tick boundary after COMMIT](img/waves/shadow_commit.svg)
+
+*Simulated: XREF0 = 0.5 m is written, a tick runs without COMMIT and keeps the old value, then
+COMMIT makes the next tick use it. More: [waveforms](waveforms.md#registers).*
+
 **Reading X in RUN mode.** The six X registers are read one bus cycle each and the plant state
 changes at every tick, so a multi-register read in RUN mode can span two ticks (some words
 from one tick, some from the next). For a consistent snapshot, stop RUN and use STEP, or read
@@ -111,9 +116,16 @@ TICK_COUNT before and after the X reads and repeat them if it changed.
 that tick's plant input `u − u_hover + d`, then read back 0 (twin: `dist[tick]`). A DIST
 written while a tick runs is armed for the following tick.
 
+![A thrust disturbance acts for exactly one tick](img/waves/disturbance.svg)
+
 **STATUS.** Sticky OR of each tick's controller flags (bits 0–2, same meaning as
 `model.twin` / `lqr_core.flags`) and plant saturation (bit3), plus overrun (bit4). Writing 1
 to a bit clears it; writing 0 leaves it. A flag set in the same cycle as the clear stays set.
+
+![Overrun: a sample period of 50 cycles is too short for a 60-cycle tick](img/waves/overrun.svg)
+
+*Simulated with DIV = 50: two of four tick pulses arrive during a tick, are dropped, and set bit 4,
+which stays set until the write of 1.*
 
 **Plant hover thrust.** The plant subtracts the physical hover thrust `LQR_UHOVER` (m·g/2), a
 constant; UFF only changes the controller's feed-forward (ruling R1).

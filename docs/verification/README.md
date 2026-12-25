@@ -23,6 +23,8 @@ Run: 2026-12-21 16:46 UTC, commit `1ef3af1`, Icarus Verilog version 12.0 (stable
 | pytest `rtl_sweep` (python -m pytest sim/test_study_rtl.py -n 4 LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc) | **68 passed in 63.36s (0:01:03)** (exit 0) |
 | Quartus builds of the current RTL meeting 50 MHz (from `docs/results/`, see §9) | 48 / 48 |
 
+The same handshakes and cycle counts, drawn cycle by cycle, are in the [waveforms](../waveforms.md).
+
 Coverage map: which evidence covers which part of the system.
 
 | Part | Co-simulation cases | Unit / integration tests | Other |
