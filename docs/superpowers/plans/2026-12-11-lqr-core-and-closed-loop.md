@@ -1,5 +1,7 @@
 # LQR Core and Closed Loop Implementation Plan (Plan 1 of 4)
 
+> **Status: completed and merged to `main`.** Kept as the record of how the work was planned: the step boxes were not ticked, and branch instructions no longer apply.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A planar-quadrotor LQR controller and linear plant in fixed-point Verilog, closed in a loop on-chip, proven bit-exact against a Python twin and compiled in Quartus for the DE10-Lite.

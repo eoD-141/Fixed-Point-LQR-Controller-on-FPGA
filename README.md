@@ -26,7 +26,7 @@ A discrete-time **LQR flight controller for a planar quadrotor**, written in syn
 | **Area** | **5,391 / 49,760 LEs (11 %)**, 2,399 registers, **12 / 288** 9-bit multipliers (4 %), 0 memory bits | [quartus_default.md](docs/results/quartus_default.md) |
 | **Throughput** | One control tick (controller + plant update) takes **61 clock cycles = 1.22 µs**, inside a 1 ms sample period | [register_map.md](docs/register_map.md) |
 | **Design space** | **48 full Quartus compiles** over W ∈ {8, 12, 16, 18, 20, 24} × N_MAC ∈ {2, 12} × plant ∈ {linear, nonlinear} × MUL_LAT ∈ {0, 2}, plus 24 more after the nonlinear plant was pipelined; every current configuration meets 50 MHz | [quartus_sweep.md](docs/results/quartus_sweep.md) |
-| **Verification** | Closed-loop RTL **equals the Python twin on every tick** in 99 of 99 co-simulation cases (**250,500 ticks**, W = 8 … 24, both plants, every rounding and N_MAC × MUL_LAT setting, run-time retuning, edge cases), and the checker **catches 3 of 3 injected 1-LSB faults** | [verification report](docs/verification/README.md) |
+| **Verification** | Closed-loop RTL **equals the Python twin on every tick** in 99 of 99 co-simulation cases (**250,500 ticks**, W = 8 … 24, both plants, every rounding and N_MAC × MUL_LAT setting, run-time retuning, edge cases), and the checker **catches 3 of 3 injected faults** (two of them a single LSB in one constant) | [verification report](docs/verification/README.md) |
 | **Word length** | Error falls **2.1–2.4× per added bit** with round-to-nearest; the loop settles from **W = 9–11** (round-to-nearest); at the default **W = 18** the worst RMS position error vs float is **5.0 × 10⁻⁵ m** | [fxp_study.md](docs/results/fxp_study.md) |
 | **Fixed-point effects** | The **state quantizer** is the main error source; gain quantization moves no pole by more than 0.014; truncation's extra error is a **DC bias predicted within 10 %** at every W; the white-noise round-off model is **9.5× optimistic at W = 12** because the 1 kHz loop's position errors are correlated tick to tick | [fxp_effects.md](docs/results/fxp_effects.md) |
 
@@ -132,9 +132,9 @@ The 45 compiler warnings were reviewed one by one in the report; none affects fu
 What the sweep shows:
 
 - **The nonlinear plant needed pipelining, and now has it.** In this sweep (run before the change) its worst path at MUL_LAT = 0 was the plant's state-update multiply-round-add-saturate chain (`dvz_r` → `xn0_r` inside `plant_nonlinear`, −11.74 ns for W = 18, N_MAC = 2); the CORDIC was not on it, and MUL_LAT = 2 fixed it (W = 18, N_MAC = 2: 6,769 LEs, +4.488 ns, 64.47 MHz). `plant_nonlinear` now runs its products through its own fixed 4-stage pipeline (operand select, multiply, round-shift, post-op + saturate), with independent products overlapped, so it no longer depends on MUL_LAT. A plant step takes n_w + NC + 15 cycles (42 at most), still bit-exact with the twin. Recompiled on 2026-12-21 (24 builds, last two rows above): **every nonlinear build now meets 50 MHz, at MUL_LAT = 0 too**, and the worst path moved out of the plant into the controller's MAC. Default nonlinear build (W = 18, N_MAC = 2, MUL_LAT = 0): 6,856 LEs, +1.884 ns, 55.20 MHz. Details: [quartus_sweep.md](docs/results/quartus_sweep.md#pipelined-nonlinear-plant-2026-12-21).
-- **Area scales with W and N_MAC.** Logic elements range from 3,039 (W = 8, N_MAC = 2, linear) to 9,745 (W = 24, N_MAC = 12, nonlinear, MUL_LAT = 2), at most 20 % of the device. Twelve MACs instead of two cost 584 to 1,662 more LEs at similar slack.
+- **Area scales with W and N_MAC.** On the current RTL (linear builds and pipelined nonlinear builds), logic elements range from 3,039 (W = 8, N_MAC = 2, linear) to 9,809 (W = 24, N_MAC = 12, nonlinear, MUL_LAT = 2), at most 20 % of the device. Twelve MACs instead of two cost 584 to 1,646 more LEs.
 - **Multiplier use steps at W = 20.** Above 18 bits a product spans more embedded multipliers: 12 → 22 nine-bit elements at N_MAC = 2, and 32 → 92 at N_MAC = 12.
-- **Hold is met everywhere** (worst +0.140 ns), and no configuration uses memory bits.
+- **Hold is met in all 48 builds** (worst +0.140 ns; the 24 later builds record setup slack only), and no configuration uses memory bits.
 
 ### Word-length study
 
@@ -164,7 +164,7 @@ Not covered yet: resource use per word length beyond the six widths in the Quart
 | --- | --- |
 | **The state quantizer dominates.** Switched on alone, the measured-state rounding (FS) gives at least 2× the error of either other quantizer in 44 of 68 (W, scenario) points with round-to-nearest, and in 20 of 20 for W = 8 … 12. | E1 tables, `e1_error_sources.png` |
 | **Gain quantization does not limit W.** Quantized gains move no closed-loop pole by more than 0.014 (W = 8) and cost at most 0.14 % in LQR cost. | E2 table |
-| **Truncation's 3-bit cost is a bias, and it is predictable.** Mean error −q/2 per quantizer, pushed through the closed loop, predicts the measured pz offset within 10 % at every W (W = 18: 1.15 × 10⁻⁴ m predicted vs 1.16 × 10⁻⁴ m measured). | E3 tables |
+| **Truncation's extra error is a bias, and it is predictable.** Mean error −q/2 per quantizer, pushed through the closed loop, predicts the measured pz offset within 10 % at every W (W = 18: 1.15 × 10⁻⁴ m predicted vs 1.16 × 10⁻⁴ m measured). | E3 tables |
 | **The white-noise model is optimistic at 1 kHz.** The size of each rounding error is right (0.98–1.01 × q/√12), but position errors are correlated tick to tick (lag-1 0.99 at W = 12, 0.63 at W = 18), so the measured error is 9.5× the prediction at W = 12 and 1.33× at W = 18. | E3 tables, columns `lag1 px`, `move px` |
 | **At rest the loop parks within about one LSB.** With truncation pz stops exactly one state LSB off (32 of 34 cases); with round-to-nearest θ oscillates 0.90–1.47 LSB peak-to-peak with a 0.5–1.0 s period. | E4 tables, `e4_limit_cycle_W12.png` |
 | **The range analysis spends its headroom well.** At W = 18 one more thrust fraction bit gains only 1.05×, and one more state fraction bit already clips the state in the tested scenarios; the extra-bit builds match the twin in the RTL too. | E5 table; `sim/test_effects_rtl.py`: 48 passed, 12 skipped (constants do not fit) |
@@ -243,13 +243,13 @@ python scripts/fxp_study.py --jobs 4 --rtl --out docs/results/fxp_study
 python scripts/fxp_study.py --jobs 4 --WP 24 32 --pmode nearest trunc --out /tmp/fxp_study   # other plant settings
 ```
 
+The word-length study holds the plant setting fixed and sweeps the controller. `--WP` (plant word length, default 32) and `--pmode` (plant rounding, default nearest) each take one or more values; every (WP, pmode) pair is a separate sweep with its own output folder and report. The default setting writes `<out>/` and `<out>.md`; any other writes `<out>_WP<WP>_plant-<pmode>/` and `<out>_WP<WP>_plant-<pmode>.md`. W values above WP − 2 are skipped for that setting, since the plant must be at least 2 bits wider than the controller.
+
 **Reproduce the fixed-point effects study** (reads the word-length study's `results.csv` for its twin comparison; `--rtl` also runs `sim/test_effects_rtl.py`):
 
 ```bash
 python scripts/fxp_effects.py --jobs 4 --rtl
 ```
-
-The word-length study holds the plant setting fixed and sweeps the controller. `--WP` (plant word length, default 32) and `--pmode` (plant rounding, default nearest) each take one or more values; every (WP, pmode) pair is a separate sweep with its own output folder and report. The default setting writes `<out>/` and `<out>.md`; any other writes `<out>_WP<WP>_plant-<pmode>/` and `<out>_WP<WP>_plant-<pmode>.md`. W values above WP − 2 are skipped for that setting, since the plant must be at least 2 bits wider than the controller.
 
 **Build in Quartus** (Windows, Quartus Prime Lite with MAX 10 support), from a Quartus command shell:
 
@@ -272,22 +272,24 @@ Build-time parameters of `de10lite_top`: `PLANT` (0 linear, 1 nonlinear), `N_MAC
 | --- | --- |
 | [`rtl/`](rtl/) | Synthesizable Verilog-2001; `rtl/gen/lqr_params.vh` is generated (W = 18) |
 | [`model/`](model/) | Physical parameters with citations, Q-format range analysis, bit-exact twins (`twin.py`, `twin_nl.py`), float nonlinear model, word-length study, fixed-point effects study, parameter generator |
-| [`sim/`](sim/) | cocotb RTL tests (bit-exact against the twin) and generated vectors |
-| [`tests/`](tests/) | pytest tests of the model, HMI, sweep script and Quartus project files |
+| [`sim/`](sim/) | cocotb RTL tests (bit-exact against the twin), plain-Verilog testbenches for the board demo and the waveforms, generated vectors |
+| [`tests/`](tests/) | pytest tests of the model, studies, HMI, board link, demo flights and Quartus files, and checks that the paper numbers and waveforms are current |
 | [`hmi/`](hmi/) | Desktop HMI: engine on the twin, drone view, plots, controls, RTL replay |
-| [`scripts/`](scripts/) | Word-length and fixed-point effects study drivers, Quartus sweep, generated-file check, verification evidence report, waveforms, board link and self-test, paper numbers and figures |
+| [`scripts/`](scripts/) | Word-length and fixed-point effects study drivers, Quartus sweep, generated-file check, verification evidence report, waveforms, demo screenshots, board link and self-test, paper numbers and figures |
 | [`quartus/`](quartus/) | DE10-Lite projects (`lqr_fpga`, and the board demo `lqr_demo`): `.qsf` with cited pin assignments, `.sdc`, batch build scripts |
 | [`matlab/`](matlab/) | MATLAB cross-check of the gains |
-| [`docs/`](docs/) | Results, register map, HMI guide, design spec and implementation plans |
+| [`docs/`](docs/) | Design rationale, results, verification report, waveforms, paper, register map, HMI and board guides, design spec and implementation plans |
 
 ## Documentation
 
+- [Design rationale](docs/DESIGN_RATIONALE.md): equations, tuning, design decisions, edge cases
 - [Architecture design spec](docs/superpowers/specs/2026-12-11-lqr-fpga-architecture-design.md)
 - [Register map](docs/register_map.md)
 - [Waveforms](docs/waveforms.md) of every block, drawn from RTL simulation (generated by `scripts/waveforms.py`)
 - [HMI user guide](docs/hmi.md)
 - [Paper](docs/paper/main.pdf) on the fixed-point studies ([source and rebuild steps](docs/paper/README.md), numbers and figures generated by `scripts/paper_assets.py`)
 - [DE10-Lite demo and bring-up guide](docs/bring_up.md)
+- [Quartus projects](quartus/README.md): how to build, what to check, configuration sweep
 - [Verification evidence](docs/verification/README.md) (generated by `scripts/verification_evidence.py`)
 - Results: [Quartus default build](docs/results/quartus_default.md) · [Quartus sweep](docs/results/quartus_sweep.md) · [word-length study](docs/results/fxp_study.md) · [fixed-point effects study](docs/results/fxp_effects.md)
 - Implementation plans: [1 core and closed loop](docs/superpowers/plans/2026-12-11-lqr-core-and-closed-loop.md) · [2 HMI live mode](docs/superpowers/plans/2026-12-11-hmi-live-mode.md) · [3 HMI RTL mode](docs/superpowers/plans/2026-12-11-hmi-rtl-mode.md) · [4 nonlinear plant and word-length study](docs/superpowers/plans/2026-12-11-nonlinear-plant-and-fxp-study.md)

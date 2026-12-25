@@ -215,7 +215,7 @@ class ControlPanel(QWidget):
             lambda i: self.pmode_changed.emit(self.pmode.itemData(i)))
         self.plant = QComboBox()
         self.plant.addItem("Linear")
-        self.plant.addItem("Nonlinear (Plan 4)")
+        self.plant.addItem("Nonlinear (not in the HMI)")
         self.plant.model().item(1).setEnabled(False)
         form.addRow("Word length", self.W)
         form.addRow("Controller rounding", self.mode)

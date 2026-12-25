@@ -1,6 +1,6 @@
 # Quartus default build results (DE10-Lite, 10M50DAF484C7G)
 
-Status: **run on 2026-12-11** on the project owner's Windows PC with Quartus Prime 25.1std.0 Lite (Build 1129 10/21/2025), using `quartus_sh -t build.tcl` from `quartus/`. Branch `feature/lqr-core-closed-loop` at commit `b161fb1`. Full compile: 0 errors, 45 warnings (reviewed below).
+Status: **run on 2026-12-11** on the project owner's Windows PC with Quartus Prime 25.1std.0 Lite (Build 1129 10/21/2025), using `quartus_sh -t build.tcl` from `quartus/`. Branch `feature/lqr-core-closed-loop` at commit `b161fb1`. Full compile: 0 errors, 45 warnings (reviewed below). The same configuration compiled again in the [configuration sweep](quartus_sweep.md), on later RTL (`6c5ae9e`), gave the same logic elements, registers, multipliers and setup slack.
 
 ## How to run
 On the Windows machine, in a Quartus Prime command shell: `cd <repo>\quartus` then `quartus_sh -t build.tcl`. Reports are in `quartus\output_files\`. See `quartus/README.md`.
@@ -45,6 +45,8 @@ For reference the fallback was also compiled once (`set_parameter -name MUL_LAT 
 MUL_LAT=2 gains about 3.2 ns of setup margin for 171 more registers and 2·MUL_LAT = 4 more cycles per tick. It is not needed at 50 MHz.
 
 ## Warnings reviewed (45 total, none affect function or timing)
+Line numbers refer to the compiled commit `b161fb1`; some files have changed since.
+
 - **10230 truncation** in `lqr_core.v` (98, 104, 105, 112), `plant_linear.v` (115, 116, 118, 125), `regfile.v` (185, 191), `uart_rx.v` (14, 15), `uart_tx.v` (14): 32-bit integer expressions assigned to narrower counters/fields; the values fit the targets.
 - **13034 / 13035 / 13009**: an always-enabled tri-state buffer was inserted on `GPIO[1]` (the UART TX output on the bidirectional GPIO header).
 - **13024 / 13410 stuck pins**: `LEDR[5..8]` tied to 0 and the `HEX*[7]` decimal points tied to 1 (off), as written in `de10lite_top.v`.
