@@ -44,3 +44,9 @@ def test_overrun_case(tmp_path):
                 expect_flags=16)
     r = ev.run_case(c, tmp_path, tmp_path / "img")
     assert r["pass"] and r["status"] & 16 and r["tick_done"] < r["pulses"]
+
+
+def test_every_test_file_has_a_name_in_the_report():
+    """The per-file table names each test file; a new file must be added to COMPONENT."""
+    files = {f"{d}/{p.name}" for d in ("tests", "sim") for p in (ROOT / d).glob("test_*.py")}
+    assert files == set(_ev().COMPONENT)

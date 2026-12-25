@@ -1,5 +1,7 @@
 # HMI RTL Mode Implementation Plan (Plan 3 of 4)
 
+> **Status: completed and merged to `main`.** Kept as the record of how the work was planned: the step boxes were not ticked, and branch instructions no longer apply.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A "Run in RTL" button in the HMI that replays the recent flight through the real Verilog (`lqr_system`) with cocotb and Icarus, overlays the RTL traces on the live plots, and flags any tick where the RTL differs from the twin.

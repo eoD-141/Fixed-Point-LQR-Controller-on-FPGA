@@ -1,5 +1,7 @@
 # HMI Live Mode Implementation Plan (Plan 2 of 4)
 
+> **Status: completed and merged to `main`.** Kept as the record of how the work was planned: the step boxes were not ticked, and branch instructions no longer apply.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A Python desktop HMI that flies the simulated planar quadrotor live on the bit-exact twin: animated drone with click-to-set target, live state/thrust/error plots, disturbance kicks, Q/R retuning with formats that follow the new gains, word-length and rounding selectors, and CSV export.

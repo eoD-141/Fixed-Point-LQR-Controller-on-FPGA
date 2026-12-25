@@ -6,21 +6,21 @@ This report is the proof that each part of the design does what it claims. There
 
 1. **Bit-exact co-simulation.** The Verilog (`lqr_system`, built with Icarus) and the integer Python twin run the same case; every tick, all six plant-state words, both thrust words and `STATUS` are compared. One differing bit fails the case.
 2. **Physics against float.** The same case runs on the float closed loop of the same plant, so the plots show that the hardware also *flies* correctly, and how far fixed point is from float.
-3. **Negative controls.** Faults of one LSB are injected on purpose; the checker must catch each one, which shows the comparisons are not vacuous.
+3. **Negative controls.** Small faults (one LSB in a constant, or the wrong rounding mode) are injected on purpose; the checker must catch each one, which shows the comparisons are not vacuous.
 4. **The unit and integration test suite** (pytest + cocotb) and the **Quartus** compile and timing reports.
 
 ## Summary
 
-Run: 2026-12-21 16:46 UTC, commit `1ef3af1`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
+Run: 2026-12-25 01:36 UTC, commit `28e9812`, Icarus Verilog version 12.0 (stable), Python 3.13.18, cocotb 2.1.0. Command: `python scripts/verification_evidence.py --jobs 4 --pytest --hmi`.
 
 | Evidence | Result |
 | --- | --- |
 | Co-simulation cases (this report) | **104 / 104 passed** |
 | Closed-loop ticks compared RTL vs twin | **250,500** ticks, **2,254,500** words |
 | Cases expected bit-exact that were bit-exact | **99 / 99** |
-| Injected 1-LSB faults caught | **3 / 3** |
-| pytest `full` (python -m pytest tests sim -n 4) | **242 passed in 92.61s (0:01:32)** (exit 0) |
-| pytest `rtl_sweep` (python -m pytest sim/test_study_rtl.py -n 4 LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc) | **68 passed in 63.36s (0:01:03)** (exit 0) |
+| Injected faults caught | **3 / 3** |
+| pytest `full` (python -m pytest tests sim -n 4) | **340 passed, 12 skipped in 158.84s (0:02:38)** (exit 0) |
+| pytest `rtl_sweep` (python -m pytest sim/test_study_rtl.py -n 4 LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc) | **68 passed in 60.98s (0:01:00)** (exit 0) |
 | Quartus builds of the current RTL meeting 50 MHz (from `docs/results/`, see §9) | 48 / 48 |
 
 The same handshakes and cycle counts, drawn cycle by cycle, are in the [waveforms](../waveforms.md).
@@ -37,9 +37,12 @@ Coverage map: which evidence covers which part of the system.
 | Register file, shadow/COMMIT, STATUS, sequencer | runtime group; bus cross-checks in every case | `sim/test_lqr_system.py` | – |
 | Tick generator, overrun | `edge_overrun`, `edge_no_overrun` | `sim/test_lqr_system.py::tick_rate` | – |
 | Board top level, UART bridge, 7-segment | – | `sim/test_top.py` | Quartus |
+| Stand-alone board demo: switch control, VGA picture, PC self-test | – | `sim/test_demo.py`, `sim/test_demo_vga.py`, `tests/test_demo_flights.py`, `tests/test_board_link.py`, `tests/test_quartus_demo.py` | [bring-up guide](../bring_up.md) (not run on a board) |
 | Gains (LQR design) | – | `tests/test_twin.py` | python-control `dlqr`, MATLAB (`matlab/check_gains.m`) |
 | HMI live mode | – | `tests/test_hmi_engine.py`, `tests/test_hmi_gui.py` | screenshots |
 | HMI RTL mode | – | `tests/test_rtl_replay.py` | screenshot |
+| Fixed-point studies and paper | word length, rounding groups | `tests/test_study.py`, `tests/test_fxp_effects.py`, `sim/test_effects_rtl.py`, `tests/test_paper.py` | [word-length study](../results/fxp_study.md), [effects study](../results/fxp_effects.md) |
+| Waveform page | – | `tests/test_waveforms.py` | [waveforms](../waveforms.md) |
 | Timing and area | – | `tests/test_quartus_*.py` (scripts only) | Quartus reports |
 
 Pass rule per case: *exact* cases must match on every tick and word, run the requested number of ticks (`TICK_COUNT`), pass the bus-vs-tap cross-checks, and raise the STATUS flags the case is built to provoke. *Mismatch* cases (negative controls) pass only if a difference is found.
@@ -385,11 +388,14 @@ Gains unchanged after refusal: True
 
 ### `python -m pytest tests sim -n 4`
 
-Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit XML: [junit_full.xml](junit_full.xml).
+Result: **340 passed, 12 skipped in 158.84s (0:02:38)**, exit code 0, 159.1 s wall time. JUnit XML: [junit_full.xml](junit_full.xml).
 
 | File | Part | Passed | Failed | Skipped |
 | --- | --- | --- | --- | --- |
 | `sim/test_cordic.py` | RTL: CORDIC sin/cos | 2 | 0 | 0 |
+| `sim/test_demo.py` | RTL: board demo, whole design | 1 | 0 | 0 |
+| `sim/test_demo_vga.py` | RTL: board demo, VGA picture | 6 | 0 | 0 |
+| `sim/test_effects_rtl.py` | RTL: closed loop, shifted fraction bits | 48 | 0 | 12 |
 | `sim/test_fxp.py` | RTL: multiplier, round/saturate | 12 | 0 | 0 |
 | `sim/test_lqr_core.py` | RTL: LQR core (all N_MAC, MUL_LAT) | 24 | 0 | 0 |
 | `sim/test_lqr_system.py` | RTL: closed loop + register file | 12 | 0 | 0 |
@@ -398,20 +404,26 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 | `sim/test_plant_nonlinear.py` | RTL: nonlinear plant | 7 | 0 | 0 |
 | `sim/test_study_rtl.py` | RTL: closed loop vs twin, W sweep | 4 | 0 | 0 |
 | `sim/test_top.py` | RTL: DE10-Lite top, UART bridge | 1 | 0 | 0 |
+| `tests/test_board_link.py` | Board demo: PC link and self-test | 7 | 0 | 0 |
+| `tests/test_demo_flights.py` | Board demo: random flights on the twin | 6 | 0 | 0 |
 | `tests/test_fixed.py` | Fixed-point arithmetic (Python) | 5 | 0 | 0 |
 | `tests/test_formats_k.py` | Q-format choice, K-aware | 22 | 0 | 0 |
+| `tests/test_fxp_effects.py` | Fixed-point effects study | 10 | 0 | 0 |
 | `tests/test_hmi_engine.py` | HMI engine (live mode) | 19 | 0 | 0 |
 | `tests/test_hmi_gui.py` | HMI GUI (live mode, headless) | 19 | 0 | 0 |
 | `tests/test_nonlinear.py` | Nonlinear plant model | 4 | 0 | 0 |
+| `tests/test_paper.py` | Paper numbers match the study data | 11 | 0 | 0 |
 | `tests/test_parallel_sim.py` | Parallel-safe sim folders | 5 | 0 | 0 |
 | `tests/test_plant.py` | Linear plant model | 4 | 0 | 0 |
+| `tests/test_quartus_demo.py` | Board demo: Quartus project files | 5 | 0 | 0 |
 | `tests/test_quartus_project.py` | Quartus project files | 9 | 0 | 0 |
 | `tests/test_quartus_sweep.py` | Quartus sweep script | 14 | 0 | 0 |
 | `tests/test_rtl_replay.py` | HMI RTL mode (Verilog replay) | 13 | 0 | 0 |
 | `tests/test_study.py` | Word-length study | 13 | 0 | 0 |
 | `tests/test_twin.py` | Bit-exact twin (linear) | 32 | 0 | 0 |
 | `tests/test_twin_nl.py` | Bit-exact twin (nonlinear, CORDIC) | 7 | 0 | 0 |
-| `tests/test_verification_evidence.py` |  | 4 | 0 | 0 |
+| `tests/test_verification_evidence.py` | This report's runner | 5 | 0 | 0 |
+| `tests/test_waveforms.py` | Waveform page is current | 3 | 0 | 0 |
 
 <details><summary><code>sim/test_cordic.py</code>: 2 tests</summary>
 
@@ -420,86 +432,168 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 </details>
 
+<details><summary><code>sim/test_demo.py</code>: 1 tests</summary>
+
+- ✅ `test_demo_runner`
+
+</details>
+
+<details><summary><code>sim/test_demo_vga.py</code>: 6 tests</summary>
+
+- ✅ `test_frame_equals_reference[tilted]`
+- ✅ `test_frame_equals_reference[upside_down]`
+- ✅ `test_frame_equals_reference[many_turns]`
+- ✅ `test_frame_equals_reference[hover]`
+- ✅ `test_frame_equals_reference[at_the_edge]`
+- ✅ `test_frame_equals_reference[outside]`
+
+</details>
+
+<details><summary><code>sim/test_effects_rtl.py</code>: 60 tests</summary>
+
+- ✅ `test_effects_rtl[12-FS-1-0]`
+- ✅ `test_effects_rtl[12-FS-1-1]`
+- ✅ `test_effects_rtl[12-FS-2-0]`
+- ✅ `test_effects_rtl[12-FU-2-1]`
+- ✅ `test_effects_rtl[12-FS-2-1]`
+- ⏭ `test_effects_rtl[12-FU-3-0]`
+- ⏭ `test_effects_rtl[12-FU-3-1]`
+- ✅ `test_effects_rtl[18-FS--2-0]`
+- ✅ `test_effects_rtl[12-FS-3-0]`
+- ✅ `test_effects_rtl[18-FS--2-1]`
+- ✅ `test_effects_rtl[12-FS-3-1]`
+- ✅ `test_effects_rtl[18-FS--1-0]`
+- ✅ `test_effects_rtl[12-FK--2-0]`
+- ✅ `test_effects_rtl[18-FS--1-1]`
+- ✅ `test_effects_rtl[12-FK--2-1]`
+- ✅ `test_effects_rtl[18-FS-1-0]`
+- ✅ `test_effects_rtl[12-FK--1-0]`
+- ✅ `test_effects_rtl[18-FS-1-1]`
+- ✅ `test_effects_rtl[12-FK--1-1]`
+- ✅ `test_effects_rtl[18-FS-2-0]`
+- ✅ `test_effects_rtl[12-FK-1-0]`
+- ✅ `test_effects_rtl[18-FS-2-1]`
+- ✅ `test_effects_rtl[12-FK-1-1]`
+- ✅ `test_effects_rtl[18-FS-3-0]`
+- ⏭ `test_effects_rtl[12-FK-2-0]`
+- ⏭ `test_effects_rtl[12-FK-2-1]`
+- ⏭ `test_effects_rtl[18-FK-2-0]`
+- ⏭ `test_effects_rtl[18-FK-2-1]`
+- ⏭ `test_effects_rtl[18-FK-3-0]`
+- ⏭ `test_effects_rtl[18-FK-3-1]`
+- ✅ `test_effects_rtl[18-FU--2-0]`
+- ✅ `test_effects_rtl[18-FS-3-1]`
+- ✅ `test_effects_rtl[18-FU--2-1]`
+- ✅ `test_effects_rtl[18-FK--2-0]`
+- ✅ `test_effects_rtl[18-FU--1-0]`
+- ✅ `test_effects_rtl[18-FK--2-1]`
+- ✅ `test_effects_rtl[18-FU--1-1]`
+- ✅ `test_effects_rtl[18-FK--1-0]`
+- ✅ `test_effects_rtl[18-FU-1-0]`
+- ⏭ `test_effects_rtl[12-FK-3-0]`
+- ⏭ `test_effects_rtl[12-FK-3-1]`
+- ✅ `test_effects_rtl[12-FU--2-0]`
+- ✅ `test_effects_rtl[18-FK--1-1]`
+- ✅ `test_effects_rtl[18-FU-1-1]`
+- ✅ `test_effects_rtl[12-FU--2-1]`
+- ✅ `test_effects_rtl[18-FK-1-0]`
+- ✅ `test_effects_rtl[18-FU-2-0]`
+- ✅ `test_effects_rtl[12-FU--1-0]`
+- ✅ `test_effects_rtl[18-FK-1-1]`
+- ✅ `test_effects_rtl[18-FU-2-1]`
+- ✅ `test_effects_rtl[12-FU--1-1]`
+- ⏭ `test_effects_rtl[18-FU-3-0]`
+- ⏭ `test_effects_rtl[18-FU-3-1]`
+- ✅ `test_effects_rtl[12-FU-1-0]`
+- ✅ `test_effects_rtl[12-FU-1-1]`
+- ✅ `test_effects_rtl[12-FU-2-0]`
+- ✅ `test_effects_rtl[12-FS--2-0]`
+- ✅ `test_effects_rtl[12-FS--2-1]`
+- ✅ `test_effects_rtl[12-FS--1-0]`
+- ✅ `test_effects_rtl[12-FS--1-1]`
+
+</details>
+
 <details><summary><code>sim/test_fxp.py</code>: 12 tests</summary>
 
-- ✅ `test_round_sat_runner[19-4-8-1]`
 - ✅ `test_round_sat_runner[51-20-24-1]`
 - ✅ `test_round_sat_runner[20-0-20-1]`
-- ✅ `test_round_sat_runner[20-0-8-0]`
-- ✅ `test_round_sat_runner[18-4-20-1]`
-- ✅ `test_round_sat_runner[24-6-18-1]`
-- ✅ `test_mul_runner[8-8-0]`
-- ✅ `test_mul_runner[18-18-0]`
-- ✅ `test_mul_runner[24-24-1]`
-- ✅ `test_mul_runner[24-24-2]`
 - ✅ `test_round_sat_runner[39-14-18-1]`
+- ✅ `test_round_sat_runner[20-0-8-0]`
 - ✅ `test_round_sat_runner[39-14-18-0]`
+- ✅ `test_round_sat_runner[18-4-20-1]`
+- ✅ `test_round_sat_runner[19-4-8-1]`
+- ✅ `test_round_sat_runner[24-6-18-1]`
+- ✅ `test_mul_runner[24-24-1]`
+- ✅ `test_mul_runner[8-8-0]`
+- ✅ `test_mul_runner[24-24-2]`
+- ✅ `test_mul_runner[18-18-0]`
 
 </details>
 
 <details><summary><code>sim/test_lqr_core.py</code>: 24 tests</summary>
 
-- ✅ `test_lqr_core_runner[1-18-0]`
-- ✅ `test_lqr_core_runner[1-18-2]`
-- ✅ `test_lqr_core_runner[12-18-0]`
-- ✅ `test_lqr_core_runner[2-24-0]`
-- ✅ `test_lqr_core_runner[2-18-0]`
-- ✅ `test_lqr_core_runner[3-8-0]`
-- ✅ `test_lqr_core_runner[2-18-2]`
-- ✅ `test_lqr_core_runner[6-24-0]`
-- ✅ `test_lqr_core_runner[12-18-2]`
-- ✅ `test_lqr_core_runner[3-24-0]`
 - ✅ `test_lqr_core_runner[3-18-0]`
-- ✅ `test_lqr_core_runner[12-8-0]`
-- ✅ `test_lqr_core_runner[6-8-0]`
+- ✅ `test_lqr_core_runner[1-18-0]`
 - ✅ `test_lqr_core_runner[3-18-2]`
-- ✅ `test_lqr_core_runner[1-8-0]`
-- ✅ `test_lqr_core_runner[12-24-0]`
+- ✅ `test_lqr_core_runner[1-18-2]`
+- ✅ `test_lqr_core_runner[2-18-0]`
 - ✅ `test_lqr_core_runner[6-18-0]`
-- ✅ `test_lqr_core_runner[1-24-1]`
-- ✅ `test_lqr_core_runner[1-24-0]`
-- ✅ `test_lqr_core_runner[6-24-2]`
-- ✅ `test_lqr_core_runner[2-8-0]`
+- ✅ `test_lqr_core_runner[2-18-2]`
 - ✅ `test_lqr_core_runner[6-18-2]`
-- ✅ `test_lqr_core_runner[3-18-1]`
+- ✅ `test_lqr_core_runner[12-18-2]`
+- ✅ `test_lqr_core_runner[3-8-0]`
+- ✅ `test_lqr_core_runner[12-18-0]`
+- ✅ `test_lqr_core_runner[3-24-0]`
+- ✅ `test_lqr_core_runner[1-8-0]`
+- ✅ `test_lqr_core_runner[6-8-0]`
+- ✅ `test_lqr_core_runner[1-24-0]`
+- ✅ `test_lqr_core_runner[12-8-0]`
+- ✅ `test_lqr_core_runner[6-24-0]`
+- ✅ `test_lqr_core_runner[2-8-0]`
+- ✅ `test_lqr_core_runner[12-24-0]`
+- ✅ `test_lqr_core_runner[2-24-0]`
+- ✅ `test_lqr_core_runner[6-24-2]`
 - ✅ `test_lqr_core_trunc_runner`
+- ✅ `test_lqr_core_runner[3-18-1]`
+- ✅ `test_lqr_core_runner[1-24-1]`
 
 </details>
 
 <details><summary><code>sim/test_lqr_system.py</code>: 12 tests</summary>
 
-- ✅ `test_scenarios_fit_and_clamp[12]`
 - ✅ `test_scenarios_fit_and_clamp[18]`
 - ✅ `test_scenarios_fit_and_clamp[24]`
-- ✅ `test_tick_rate[100]`
 - ✅ `test_lqr_system_runner`
-- ✅ `test_scenario_bit_exact_formats[24-6-1]`
+- ✅ `test_scenario_bit_exact_formats[12-1-0]`
+- ✅ `test_scenarios_fit_and_clamp[12]`
 - ✅ `test_tick_rate[40]`
 - ✅ `test_system_mixed_rounding[rnd0]`
-- ✅ `test_system_nmac12`
-- ✅ `test_system_mixed_rounding[rnd1]`
-- ✅ `test_scenario_bit_exact_formats[12-1-0]`
 - ✅ `test_scenario_bit_exact_formats[18-2-2]`
+- ✅ `test_scenario_bit_exact_formats[24-6-1]`
+- ✅ `test_system_mixed_rounding[rnd1]`
+- ✅ `test_system_nmac12`
+- ✅ `test_tick_rate[100]`
 
 </details>
 
 <details><summary><code>sim/test_lqr_system_nl.py</code>: 4 tests</summary>
 
-- ✅ `test_system_nonlinear_nmac12_mul2`
-- ✅ `test_system_nonlinear_rounding[rnd0]`
 - ✅ `test_system_nonlinear`
+- ✅ `test_system_nonlinear_rounding[rnd0]`
+- ✅ `test_system_nonlinear_nmac12_mul2`
 - ✅ `test_system_nonlinear_rounding[rnd1]`
 
 </details>
 
 <details><summary><code>sim/test_plant_linear.py</code>: 6 tests</summary>
 
-- ✅ `test_plant_linear_runner[18-0-1]`
-- ✅ `test_plant_linear_runner[18-1-1]`
 - ✅ `test_plant_linear_runner[8-0-1]`
-- ✅ `test_plant_linear_runner[24-2-1]`
+- ✅ `test_plant_linear_runner[18-0-1]`
 - ✅ `test_plant_linear_runner[24-0-1]`
+- ✅ `test_plant_linear_runner[24-2-1]`
 - ✅ `test_plant_linear_runner[18-0-0]`
+- ✅ `test_plant_linear_runner[18-1-1]`
 
 </details>
 
@@ -507,8 +601,8 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 - ✅ `test_plant_nonlinear_runner[18-32-0-1]`
 - ✅ `test_plant_nonlinear_runner[18-32-2-1]`
-- ✅ `test_plant_nonlinear_runner[18-32-2-0]`
 - ✅ `test_plant_nonlinear_runner[18-32-0-0]`
+- ✅ `test_plant_nonlinear_runner[18-32-2-0]`
 - ✅ `test_plant_nonlinear_runner[8-32-1-1]`
 - ✅ `test_plant_nonlinear_runner[24-32-0-1]`
 - ✅ `test_plant_nonlinear_runner[18-24-0-1]`
@@ -517,8 +611,8 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 <details><summary><code>sim/test_study_rtl.py</code>: 4 tests</summary>
 
-- ✅ `test_study_rtl[8-0-nearest]`
 - ✅ `test_study_rtl[8-1-nearest]`
+- ✅ `test_study_rtl[8-0-nearest]`
 - ✅ `test_study_rtl[24-0-nearest]`
 - ✅ `test_study_rtl[24-1-nearest]`
 
@@ -527,6 +621,29 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 <details><summary><code>sim/test_top.py</code>: 1 tests</summary>
 
 - ✅ `test_top_runner`
+
+</details>
+
+<details><summary><code>tests/test_board_link.py</code>: 7 tests</summary>
+
+- ✅ `test_selftest_passes_on_a_good_board[0]`
+- ✅ `test_selftest_passes_on_a_good_board[1]`
+- ✅ `test_selftest_reports_a_one_bit_error`
+- ✅ `test_wrong_plant_is_detected`
+- ✅ `test_sync_recovers_from_a_half_sent_command`
+- ✅ `test_no_reply_is_explained`
+- ✅ `test_flight_exercises_the_clamp`
+
+</details>
+
+<details><summary><code>tests/test_demo_flights.py</code>: 6 tests</summary>
+
+- ✅ `test_random_switch_sequences_end_on_target[0]`
+- ✅ `test_random_switch_sequences_end_on_target[1]`
+- ✅ `test_random_switch_sequences_end_on_target[2]`
+- ✅ `test_random_switch_sequences_end_on_target[3]`
+- ✅ `test_the_ramp_is_what_saves_the_drone[759]`
+- ✅ `test_the_ramp_is_what_saves_the_drone[831]`
 
 </details>
 
@@ -542,52 +659,67 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 <details><summary><code>tests/test_formats_k.py</code>: 22 tests</summary>
 
+- ✅ `test_retuned_dlqr_gains_fit[100-1-12]`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-18]`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-24]`
+- ✅ `test_retuned_dlqr_gains_fit[1-0.01-8]`
+- ✅ `test_retuned_dlqr_gains_fit[1-0.01-12]`
+- ✅ `test_retuned_dlqr_gains_fit[1-0.01-18]`
 - ✅ `test_retuned_dlqr_gains_fit[1-0.01-24]`
-- ✅ `test_choose_default_unchanged`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-8]`
-- ✅ `test_choose_with_large_K`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-12]`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-18]`
 - ✅ `test_retuned_dlqr_gains_fit[0.01-100-24]`
-- ✅ `test_choose_with_small_K`
 - ✅ `test_range_maxima_cached`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-8]`
 - ✅ `test_infeasible_K_rejected[K0-finite]`
 - ✅ `test_infeasible_K_rejected[K1-2x6]`
 - ✅ `test_infeasible_K_rejected[K2-2x6]`
 - ✅ `test_infeasible_K_rejected[K3-unstable]`
 - ✅ `test_K_diverging_under_clamp`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-12]`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-18]`
-- ✅ `test_retuned_dlqr_gains_fit[100-1-24]`
-- ✅ `test_retuned_dlqr_gains_fit[1-0.01-8]`
 - ✅ `test_K_too_large_for_word_length`
-- ✅ `test_retuned_dlqr_gains_fit[1-0.01-12]`
-- ✅ `test_retuned_dlqr_gains_fit[1-0.01-18]`
+- ✅ `test_choose_default_unchanged`
+- ✅ `test_choose_with_large_K`
+- ✅ `test_choose_with_small_K`
+- ✅ `test_retuned_dlqr_gains_fit[100-1-8]`
+
+</details>
+
+<details><summary><code>tests/test_fxp_effects.py</code>: 10 tests</summary>
+
+- ✅ `test_gain_quantization_stable_and_shrinking`
+- ✅ `test_trunc_bias_predicted`
+- ✅ `test_limit_cycle_trunc_parks_one_lsb`
+- ✅ `test_quantizer_moments_match_round_shift[nearest]`
+- ✅ `test_quantizer_moments_match_round_shift[trunc]`
+- ✅ `test_decompose_all_matches_twin_with_trunc`
+- ✅ `test_shifted_formats`
+- ✅ `test_qpoint_overflowing_gain_is_reported`
+- ✅ `test_committed_report_is_generated`
+- ✅ `test_decompose_rejects_unknown_set`
 
 </details>
 
 <details><summary><code>tests/test_hmi_engine.py</code>: 19 tests</summary>
 
-- ✅ `test_kick_and_overlapping_kicks`
+- ✅ `test_export_csv`
+- ✅ `test_segments_replay_exactly`
 - ✅ `test_bad_mode_and_word_length_rejected`
+- ✅ `test_hover_stays_at_origin`
+- ✅ `test_matches_run_loop`
+- ✅ `test_float_reference_close`
+- ✅ `test_kick_and_overlapping_kicks`
 - ✅ `test_kick_saturates_to_thrust_format`
 - ✅ `test_setpoint_clamped`
 - ✅ `test_retune_same_formats_logs_K_event`
-- ✅ `test_hover_stays_at_origin`
 - ✅ `test_retune_changes_formats_starts_segment`
 - ✅ `test_retune_diverging_under_clamp_rejected`
-- ✅ `test_matches_run_loop`
 - ✅ `test_retune_rejected`
-- ✅ `test_float_reference_close`
 - ✅ `test_word_length_change_keeps_state`
 - ✅ `test_mode_change_starts_segment`
 - ✅ `test_plant_rounding_independent_of_controller`
 - ✅ `test_engine_pmode_argument`
 - ✅ `test_reset`
 - ✅ `test_history_ring_buffer`
-- ✅ `test_export_csv`
-- ✅ `test_segments_replay_exactly`
 
 </details>
 
@@ -596,8 +728,6 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_drone_view_click_emits_target`
 - ✅ `test_drone_view_draws`
 - ✅ `test_plots_accept_history`
-- ✅ `test_rtl_panel_signals`
-- ✅ `test_run_rtl_end_to_end`
 - ✅ `test_slider_mapping_log`
 - ✅ `test_control_panel_signals`
 - ✅ `test_format_readout`
@@ -609,6 +739,8 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_shortcut_kick_and_nudge`
 - ✅ `test_keys_stay_with_focused_widgets`
 - ✅ `test_screenshot`
+- ✅ `test_rtl_panel_signals`
+- ✅ `test_run_rtl_end_to_end`
 - ✅ `test_reset_during_job_discards_overlay`
 - ✅ `test_run_rtl_empty_segment`
 - ✅ `test_cancel_stops_simulator`
@@ -621,6 +753,22 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_matches_linear_small_angle`
 - ✅ `test_discretization_close_to_rk4`
 - ✅ `test_large_angle_recovers`
+
+</details>
+
+<details><summary><code>tests/test_paper.py</code>: 11 tests</summary>
+
+- ✅ `test_committed_file_is_current[numbers]`
+- ✅ `test_committed_file_is_current[tables]`
+- ✅ `test_every_number_is_used_and_every_figure_exists`
+- ✅ `test_lag1_theory_against_direct_sampling[0.05]`
+- ✅ `test_lag1_theory_against_direct_sampling[0.12]`
+- ✅ `test_lag1_theory_against_direct_sampling[0.36]`
+- ✅ `test_lag1_theory_against_direct_sampling[1.0]`
+- ✅ `test_bias_closed_form_matches_matrix_model`
+- ✅ `test_split_format_csv_is_current`
+- ✅ `test_split_state_fracs_follow_the_range_rule`
+- ✅ `test_core_cycles_match_the_verification_record`
 
 </details>
 
@@ -643,6 +791,16 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 </details>
 
+<details><summary><code>tests/test_quartus_demo.py</code>: 5 tests</summary>
+
+- ✅ `test_every_port_has_one_pin_and_standard`
+- ✅ `test_shared_pins_equal_the_main_project`
+- ✅ `test_vga_pins`
+- ✅ `test_files_and_settings`
+- ✅ `test_iverilog_elaborates`
+
+</details>
+
 <details><summary><code>tests/test_quartus_project.py</code>: 9 tests</summary>
 
 - ✅ `test_ports_parsed`
@@ -659,7 +817,6 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 <details><summary><code>tests/test_quartus_sweep.py</code>: 14 tests</summary>
 
-- ✅ `test_dry_run_command_quoted_for_spaces`
 - ✅ `test_parse_fit_summary`
 - ✅ `test_parse_fit_summary_registers_fallback_and_missing`
 - ✅ `test_parse_sta_summary`
@@ -669,6 +826,7 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_shell_quote_roundtrip_with_spaces`
 - ✅ `test_run_one_missing_binary_is_a_status`
 - ✅ `test_sweep_continues_after_launch_failure`
+- ✅ `test_dry_run_command_quoted_for_spaces`
 - ✅ `test_dry_run_two_configs`
 - ✅ `test_dry_run_full_default_grid_count`
 - ✅ `test_append_csv_roundtrip`
@@ -678,24 +836,26 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 <details><summary><code>tests/test_rtl_replay.py</code>: 13 tests</summary>
 
-- ✅ `test_rtl_other_word_length_and_nmac`
-- ✅ `test_rtl_separate_plant_rounding[nearest-trunc]`
+- ✅ `test_missing_iverilog_is_a_clear_error`
 - ✅ `test_slice_mid_segment_replays_exactly`
 - ✅ `test_last_window`
 - ✅ `test_compare_reports_first_mismatch`
 - ✅ `test_write_job`
 - ✅ `test_rtl_matches_twin_with_events`
+- ✅ `test_rtl_other_word_length_and_nmac`
+- ✅ `test_rtl_separate_plant_rounding[nearest-trunc]`
 - ✅ `test_rtl_separate_plant_rounding[trunc-nearest]`
 - ✅ `test_rtl_nmac12_adder_tree`
 - ✅ `test_cli_progress`
 - ✅ `test_compare_catches_job_drift`
 - ✅ `test_failed_run_never_returns_stale_result`
-- ✅ `test_missing_iverilog_is_a_clear_error`
 
 </details>
 
 <details><summary><code>tests/test_study.py</code>: 13 tests</summary>
 
+- ✅ `test_scenarios_defined`
+- ✅ `test_run_one_keys_and_types`
 - ✅ `test_error_decreases_with_W`
 - ✅ `test_study_handles_divergence`
 - ✅ `test_plant_only_baseline`
@@ -707,13 +867,14 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_ff_quant_only_separates_feedforward_effect`
 - ✅ `test_bounded_flag`
 - ✅ `test_report_logic_without_matplotlib`
-- ✅ `test_scenarios_defined`
-- ✅ `test_run_one_keys_and_types`
 
 </details>
 
 <details><summary><code>tests/test_twin.py</code>: 32 tests</summary>
 
+- ✅ `test_formats_fit[8]`
+- ✅ `test_formats_fit[12]`
+- ✅ `test_formats_fit[18]`
 - ✅ `test_formats_fit[24]`
 - ✅ `test_formats_match_rtl_plan_shifts`
 - ✅ `test_formats_reject_bad_widths`
@@ -730,6 +891,8 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_ctrl_step_hand_example`
 - ✅ `test_ctrl_step_rounds_half_up_and_flags`
 - ✅ `test_ctrl_step_trunc_mode`
+- ✅ `test_mode_pmode_independent`
+- ✅ `test_choose_pmode`
 - ✅ `test_plant_step_hand_example`
 - ✅ `test_plant_to_ctrl`
 - ✅ `test_run_loop_records_and_dist`
@@ -741,11 +904,6 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 - ✅ `test_generator_other_width`
 - ✅ `test_twin_coerces_numpy_ints`
 - ✅ `test_twin_rejects_out_of_range_inputs`
-- ✅ `test_mode_pmode_independent`
-- ✅ `test_choose_pmode`
-- ✅ `test_formats_fit[8]`
-- ✅ `test_formats_fit[12]`
-- ✅ `test_formats_fit[18]`
 
 </details>
 
@@ -761,18 +919,27 @@ Result: **242 passed in 92.61s (0:01:32)**, exit code 0, 92.9 s wall time. JUnit
 
 </details>
 
-<details><summary><code>tests/test_verification_evidence.py</code>: 4 tests</summary>
+<details><summary><code>tests/test_verification_evidence.py</code>: 5 tests</summary>
 
-- ✅ `test_exact_case_passes[linear]`
-- ✅ `test_exact_case_passes[nonlinear]`
 - ✅ `test_injected_fault_is_caught`
+- ✅ `test_exact_case_passes[linear]`
 - ✅ `test_overrun_case`
+- ✅ `test_exact_case_passes[nonlinear]`
+- ✅ `test_every_test_file_has_a_name_in_the_report`
+
+</details>
+
+<details><summary><code>tests/test_waveforms.py</code>: 3 tests</summary>
+
+- ✅ `test_page_and_pictures_are_current`
+- ✅ `test_every_picture_is_used_and_exists`
+- ✅ `test_vcd_reader`
 
 </details>
 
 ### `LQR_SWEEP=1 LQR_STUDY_MODES=nearest,trunc python -m pytest sim/test_study_rtl.py -n 4`
 
-Result: **68 passed in 63.36s (0:01:03)**, exit code 0, 63.6 s wall time. JUnit XML: [junit_rtl_sweep.xml](junit_rtl_sweep.xml).
+Result: **68 passed in 60.98s (0:01:00)**, exit code 0, 61.2 s wall time. JUnit XML: [junit_rtl_sweep.xml](junit_rtl_sweep.xml).
 
 | File | Part | Passed | Failed | Skipped |
 | --- | --- | --- | --- | --- |
@@ -780,18 +947,18 @@ Result: **68 passed in 63.36s (0:01:03)**, exit code 0, 63.6 s wall time. JUnit 
 
 <details><summary><code>sim/test_study_rtl.py</code>: 68 tests</summary>
 
+- ✅ `test_study_rtl[9-0-nearest]`
 - ✅ `test_study_rtl[8-0-nearest]`
 - ✅ `test_study_rtl[11-0-nearest]`
-- ✅ `test_study_rtl[9-0-nearest]`
 - ✅ `test_study_rtl[10-0-nearest]`
-- ✅ `test_study_rtl[8-0-trunc]`
-- ✅ `test_study_rtl[11-0-trunc]`
-- ✅ `test_study_rtl[10-0-trunc]`
 - ✅ `test_study_rtl[9-0-trunc]`
+- ✅ `test_study_rtl[8-0-trunc]`
+- ✅ `test_study_rtl[10-0-trunc]`
+- ✅ `test_study_rtl[11-0-trunc]`
 - ✅ `test_study_rtl[8-1-nearest]`
 - ✅ `test_study_rtl[10-1-nearest]`
-- ✅ `test_study_rtl[11-1-nearest]`
 - ✅ `test_study_rtl[9-1-nearest]`
+- ✅ `test_study_rtl[11-1-nearest]`
 - ✅ `test_study_rtl[8-1-trunc]`
 - ✅ `test_study_rtl[10-1-trunc]`
 - ✅ `test_study_rtl[11-1-trunc]`
@@ -802,52 +969,52 @@ Result: **68 passed in 63.36s (0:01:03)**, exit code 0, 63.6 s wall time. JUnit 
 - ✅ `test_study_rtl[15-0-trunc]`
 - ✅ `test_study_rtl[12-0-trunc]`
 - ✅ `test_study_rtl[13-1-nearest]`
-- ✅ `test_study_rtl[14-1-nearest]`
 - ✅ `test_study_rtl[15-1-nearest]`
+- ✅ `test_study_rtl[14-1-nearest]`
 - ✅ `test_study_rtl[12-1-nearest]`
-- ✅ `test_study_rtl[14-1-trunc]`
 - ✅ `test_study_rtl[13-1-trunc]`
 - ✅ `test_study_rtl[15-1-trunc]`
+- ✅ `test_study_rtl[14-1-trunc]`
 - ✅ `test_study_rtl[12-1-trunc]`
-- ✅ `test_study_rtl[15-0-nearest]`
 - ✅ `test_study_rtl[14-0-nearest]`
 - ✅ `test_study_rtl[16-0-nearest]`
-- ✅ `test_study_rtl[13-0-nearest]`
+- ✅ `test_study_rtl[15-0-nearest]`
+- ✅ `test_study_rtl[16-1-trunc]`
 - ✅ `test_study_rtl[16-0-trunc]`
 - ✅ `test_study_rtl[17-1-nearest]`
-- ✅ `test_study_rtl[16-1-trunc]`
-- ✅ `test_study_rtl[18-0-nearest]`
+- ✅ `test_study_rtl[13-0-nearest]`
 - ✅ `test_study_rtl[16-1-nearest]`
 - ✅ `test_study_rtl[17-0-nearest]`
+- ✅ `test_study_rtl[18-0-nearest]`
 - ✅ `test_study_rtl[17-1-trunc]`
-- ✅ `test_study_rtl[18-0-trunc]`
 - ✅ `test_study_rtl[18-1-nearest]`
-- ✅ `test_study_rtl[17-0-trunc]`
+- ✅ `test_study_rtl[18-0-trunc]`
 - ✅ `test_study_rtl[19-0-nearest]`
-- ✅ `test_study_rtl[19-1-nearest]`
+- ✅ `test_study_rtl[17-0-trunc]`
 - ✅ `test_study_rtl[18-1-trunc]`
+- ✅ `test_study_rtl[19-1-nearest]`
 - ✅ `test_study_rtl[19-0-trunc]`
 - ✅ `test_study_rtl[19-1-trunc]`
-- ✅ `test_study_rtl[20-0-trunc]`
 - ✅ `test_study_rtl[20-0-nearest]`
-- ✅ `test_study_rtl[20-1-trunc]`
+- ✅ `test_study_rtl[20-0-trunc]`
 - ✅ `test_study_rtl[20-1-nearest]`
+- ✅ `test_study_rtl[20-1-trunc]`
 - ✅ `test_study_rtl[21-0-nearest]`
 - ✅ `test_study_rtl[21-0-trunc]`
 - ✅ `test_study_rtl[21-1-nearest]`
 - ✅ `test_study_rtl[21-1-trunc]`
 - ✅ `test_study_rtl[22-0-nearest]`
-- ✅ `test_study_rtl[23-0-nearest]`
 - ✅ `test_study_rtl[22-0-trunc]`
-- ✅ `test_study_rtl[22-1-nearest]`
 - ✅ `test_study_rtl[22-1-trunc]`
-- ✅ `test_study_rtl[23-1-nearest]`
+- ✅ `test_study_rtl[22-1-nearest]`
+- ✅ `test_study_rtl[23-0-nearest]`
 - ✅ `test_study_rtl[23-0-trunc]`
-- ✅ `test_study_rtl[24-0-nearest]`
+- ✅ `test_study_rtl[23-1-nearest]`
 - ✅ `test_study_rtl[23-1-trunc]`
+- ✅ `test_study_rtl[24-0-nearest]`
 - ✅ `test_study_rtl[24-1-trunc]`
-- ✅ `test_study_rtl[24-0-trunc]`
 - ✅ `test_study_rtl[24-1-nearest]`
+- ✅ `test_study_rtl[24-0-trunc]`
 
 </details>
 
@@ -856,7 +1023,7 @@ Result: **68 passed in 63.36s (0:01:03)**, exit code 0, 63.6 s wall time. JUnit 
 ```bash
 sudo apt install iverilog
 pip install -r requirements.txt -r requirements-hmi.txt -r requirements-study.txt
-python scripts/verification_evidence.py --jobs 4 --pytest     # this report
+python scripts/verification_evidence.py --jobs 4 --pytest --hmi   # this report
 python scripts/verification_evidence.py --jobs 4 --quick      # 1/5 of the ticks, faster
 ```
 

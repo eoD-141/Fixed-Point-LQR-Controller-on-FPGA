@@ -197,8 +197,9 @@ def build_md(rows, base, Ws, modes, plants, plots, rtl, out, mdpath, old_finding
          "error when the two plants are compared at small W." %
          (", ".join(map(str, Ws)), wp, pmode, ", ".join(modes), ", ".join(plants), len(scs), study.N_TICKS,
           study.SS_TICKS, study.CONV_POS, study.CONV_THETA, study.CONV_POS, study.CONV_THETA), "",
-         "Resource and timing (Quartus) results are not part of this study; they come from "
-         "`scripts/quartus_sweep.py` (Task 9), run on the owner's PC.", ""]
+         "Resource and timing (Quartus) results are not part of this study; they are in "
+         "[quartus_sweep.md](quartus_sweep.md), from `scripts/quartus_sweep.py` on the "
+         "owner's PC.", ""]
     L += ["## Minimum converging W", "",
           "`stable` = lowest W from which every larger tested W converges; `lowest` = lowest "
           "single tested W that converged (`-` = none).", ""]

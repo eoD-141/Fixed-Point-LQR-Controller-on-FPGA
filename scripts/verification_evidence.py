@@ -211,7 +211,7 @@ def all_cases(quick=False):
         case("edge_no_overrun", g, "RUN with DIV = TICK_LATENCY + 1 (62): every pulse is a "
              "tick, no OVERRUN", kind="run", div=62, n_cycles=3000, expect_flags=0),
     ]
-    # H. negative controls: the checker must catch a 1-LSB difference
+    # H. negative controls: the checker must catch a 1-LSB or rounding difference
     g = "negative_control"
     cs += [
         case("neg_twin_gain_lsb", g, "Twin uses K[0][0] + 1 LSB; RTL unchanged",
@@ -737,6 +737,13 @@ COMPONENT = {
     "tests/test_twin.py": "Bit-exact twin (linear)",
     "tests/test_twin_nl.py": "Bit-exact twin (nonlinear, CORDIC)",
     "tests/test_study.py": "Word-length study",
+    "tests/test_fxp_effects.py": "Fixed-point effects study",
+    "tests/test_paper.py": "Paper numbers match the study data",
+    "tests/test_waveforms.py": "Waveform page is current",
+    "tests/test_verification_evidence.py": "This report's runner",
+    "tests/test_board_link.py": "Board demo: PC link and self-test",
+    "tests/test_demo_flights.py": "Board demo: random flights on the twin",
+    "tests/test_quartus_demo.py": "Board demo: Quartus project files",
     "tests/test_hmi_engine.py": "HMI engine (live mode)",
     "tests/test_hmi_gui.py": "HMI GUI (live mode, headless)",
     "tests/test_rtl_replay.py": "HMI RTL mode (Verilog replay)",
@@ -751,6 +758,9 @@ COMPONENT = {
     "sim/test_lqr_system.py": "RTL: closed loop + register file",
     "sim/test_lqr_system_nl.py": "RTL: closed loop, nonlinear",
     "sim/test_study_rtl.py": "RTL: closed loop vs twin, W sweep",
+    "sim/test_effects_rtl.py": "RTL: closed loop, shifted fraction bits",
+    "sim/test_demo.py": "RTL: board demo, whole design",
+    "sim/test_demo_vga.py": "RTL: board demo, VGA picture",
     "sim/test_top.py": "RTL: DE10-Lite top, UART bridge",
 }
 
@@ -827,8 +837,8 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("2. **Physics against float.** The same case runs on the float closed loop of the same "
       "plant, so the plots show that the hardware also *flies* correctly, and how far fixed "
       "point is from float.")
-    w("3. **Negative controls.** Faults of one LSB are injected on purpose; the checker must "
-      "catch each one, which shows the comparisons are not vacuous.")
+    w("3. **Negative controls.** Small faults (one LSB in a constant, or the wrong rounding "
+      "mode) are injected on purpose; the checker must catch each one, which shows the comparisons are not vacuous.")
     w("4. **The unit and integration test suite** (pytest + cocotb) and the **Quartus** "
       "compile and timing reports.")
     w("")
@@ -844,7 +854,7 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w(f"| Cases expected bit-exact that were bit-exact | **{exact_cases} / "
       f"{sum(1 for r in step if r['expect'] == 'exact')}** |")
     negs = [r for r in results if r.get("group") == "negative_control" and r["expect"] == "mismatch"]
-    w(f"| Injected 1-LSB faults caught | **{sum(1 for r in negs if r.get('pass'))} / "
+    w(f"| Injected faults caught | **{sum(1 for r in negs if r.get('pass'))} / "
       f"{len(negs)}** |")
     for rn in runs:
         w(f"| pytest `{rn['tag']}` ({rn['cmd']}"
@@ -882,11 +892,20 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("| Tick generator, overrun | `edge_overrun`, `edge_no_overrun` | "
       "`sim/test_lqr_system.py::tick_rate` | – |")
     w("| Board top level, UART bridge, 7-segment | – | `sim/test_top.py` | Quartus |")
+    w("| Stand-alone board demo: switch control, VGA picture, PC self-test | – | "
+      "`sim/test_demo.py`, `sim/test_demo_vga.py`, `tests/test_demo_flights.py`, "
+      "`tests/test_board_link.py`, `tests/test_quartus_demo.py` | "
+      "[bring-up guide](../bring_up.md) (not run on a board) |")
     w("| Gains (LQR design) | – | `tests/test_twin.py` | python-control `dlqr`, "
       "MATLAB (`matlab/check_gains.m`) |")
     w("| HMI live mode | – | `tests/test_hmi_engine.py`, `tests/test_hmi_gui.py` | "
       "screenshots |")
     w("| HMI RTL mode | – | `tests/test_rtl_replay.py` | screenshot |")
+    w("| Fixed-point studies and paper | word length, rounding groups | `tests/test_study.py`, "
+      "`tests/test_fxp_effects.py`, `sim/test_effects_rtl.py`, `tests/test_paper.py` | "
+      "[word-length study](../results/fxp_study.md), "
+      "[effects study](../results/fxp_effects.md) |")
+    w("| Waveform page | – | `tests/test_waveforms.py` | [waveforms](../waveforms.md) |")
     w("| Timing and area | – | `tests/test_quartus_*.py` (scripts only) | Quartus reports |")
     w("")
     w("Pass rule per case: *exact* cases must match on every tick and word, run the requested "
@@ -1241,7 +1260,7 @@ def write_report(out, results, runs, sanity, qrows, meta):
     w("```bash")
     w("sudo apt install iverilog")
     w("pip install -r requirements.txt -r requirements-hmi.txt -r requirements-study.txt")
-    w("python scripts/verification_evidence.py --jobs 4 --pytest     # this report")
+    w("python scripts/verification_evidence.py --jobs 4 --pytest --hmi   # this report")
     w("python scripts/verification_evidence.py --jobs 4 --quick      # 1/5 of the ticks, faster")
     w("```")
     w("")
